@@ -29,16 +29,17 @@ try {
 
  const assert=(v,m)=>{if(!v)throw Error(m);};
 
- await evaluate(`new Promise(resolve=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,t=d.transaction('spots','readwrite');for(const [id,status,latitude] of [['green','fished',39],['yellow','want',40]])t.objectStore('spots').put({id,status,latitude,longitude:-77,name:id,waterbody:'Lake',access:'',launch:''});t.oncomplete=()=>{d.close();resolve()}}})`);
+ await evaluate(`new Promise(resolve=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,t=d.transaction('spots','readwrite');for(const [id,status,latitude,targetSpecies] of [['green','fished',39,'trout'],['yellow','want',40,'bass'],['mixed','want',39.4,'both'],['legacy','fished',39.6]])t.objectStore('spots').put({id,status,latitude,targetSpecies,longitude:-77,name:id,waterbody:'Lake',access:'',launch:''});t.oncomplete=()=>{d.close();resolve()}}})`);
  await evaluate(`new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='./vendor/leaflet.js';s.onload=resolve;s.onerror=reject;document.head.append(s)})`);
  await evaluate(`new Promise(resolve=>{const s=document.createElement('link');s.rel='stylesheet';s.href='./vendor/leaflet.css';s.onload=resolve;document.head.append(s)})`);
  await click('#tab-map');await click('#df-mode-spots');
- await wait("document.querySelectorAll('.df-map-pin').length===2");
+ await wait("document.querySelectorAll('.df-map-pin').length===4");
+ assert(await evaluate("Array.from(document.querySelectorAll('.df-map-pin'),pin=>pin.textContent).sort().join(',')==='B,T,T+B,★'"),'Target symbols and legacy fallback');
  assert(await evaluate("getComputedStyle(document.querySelector('.df-pin-fished')).backgroundColor==='rgb(21, 128, 61)'"),'Fished is green');
  assert(await evaluate("getComputedStyle(document.querySelector('.df-pin-want')).backgroundColor==='rgb(250, 204, 21)'"),'Want is yellow');
  assert(await evaluate("document.querySelector('#df-map-filters').hidden"),'Catch filters hidden');
  assert(await evaluate("document.documentElement.scrollWidth<=390"),'No mobile horizontal overflow');
  await click('#df-mode-catches');await wait("document.querySelectorAll('.df-map-pin').length===0");
- await click('#df-mode-spots');await wait("document.querySelectorAll('.df-map-pin').length===2");
+ await click('#df-mode-spots');await wait("document.querySelectorAll('.df-map-pin').length===4");
  assert(!errors.length,errors.join('; '));console.log('Mobile map toggle, real Leaflet pins, green/yellow computed colors, empty catch map and layout passed');
 }finally{clearTimeout(timer);ws?.close();chrome?.kill();server.close();}

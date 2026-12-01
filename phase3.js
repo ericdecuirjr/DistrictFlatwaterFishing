@@ -7,6 +7,13 @@ const $=id=>document.getElementById(id);
 const el=(tag,cls,value)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(value!==undefined)node.textContent=String(value);return node;};
 const niceDate=iso=>{const d=new Date(iso);return Number.isNaN(d.valueOf())?'Unknown date':d.toLocaleDateString();};
 let savedSpotPins=[],mapMode='catches';
+const spotSymbols=new Map([
+ ['trout',{symbol:'T',label:'Trout'}],
+ ['bass',{symbol:'B',label:'Bass'}],
+ ['both',{symbol:'T+B',label:'Trout and bass'}],
+ ['',{symbol:'★',label:'Unspecified'}]
+]);
+function spotSymbol(spot){return spotSymbols.get(spot.targetSpecies)||spotSymbols.get('');}
 function activeLocations(){return mapMode==='spots'?savedSpotPins:filteredLocations();}
 let catches=[],map=null,markers=null,loadingMap=false;
 let markerByKey=new Map();
@@ -99,7 +106,7 @@ function renderSpotLocations(list,status){
  if(!savedSpotPins.length)list.append(el('div','df-empty','No saved spots with GPS yet. Add coordinates in Saved spots & kayak launches.'));
  for(const spot of savedSpotPins){
   const item=el('div','df-map-item'),info=el('div');
-  info.append(el('strong','',spot.name),el('small','',(spot.status==='fished'?'Fished':'Want to try')+(spot.waterbody?' · '+spot.waterbody:'')),el('small','',spot.latitude.toFixed(6)+', '+spot.longitude.toFixed(6)));
+  info.append(el('strong','',spot.name),el('small','',(spot.status==='fished'?'Fished':'Want to try')+' · '+spotSymbol(spot).label+(spot.waterbody?' · '+spot.waterbody:'')),el('small','',spot.latitude.toFixed(6)+', '+spot.longitude.toFixed(6)));
   const focus=button('','Show pin','button secondary compact');focus.onclick=()=>focusSavedPin(spot);
   item.append(info,focus);list.append(item);
  }
@@ -154,7 +161,18 @@ function updateMarkers(){
    if(count>12)popup.append(el('div','',(count-12)+' additional catches at this spot'));
    marker.bindPopup(popup);markerByKey.set(group.key,marker);markers.addLayer(marker);
  }
- for(const spot of (mapMode==='spots'?savedSpotPins:[])){const popup=el('div');popup.append(el('strong','',spot.name),el('p','',(spot.status==='want'?'Want to try':'Fished')+' · '+spot.waterbody),el('p','',spot.access),el('p','',spot.launch));const marker=L.marker([spot.latitude,spot.longitude],{icon:L.divIcon({className:'df-location-icon',html:'<span class="df-map-pin '+(spot.status==='fished'?'df-pin-fished':'df-pin-want')+'" aria-hidden="true">★</span>',iconSize:[34,42],iconAnchor:[17,38],popupAnchor:[0,-32]})}).bindPopup(popup);markerByKey.set('spot:'+spot.id,marker);markers.addLayer(marker);}
+ for(const spot of (mapMode==='spots'?savedSpotPins:[])){
+  const {symbol,label}=spotSymbol(spot);
+  const status=spot.status==='fished'?'Fished':'Want to try';
+  const popup=el('div');
+  popup.append(el('strong','',spot.name),el('p','',status+' · '+spot.waterbody),el('p','','Ideal for: '+label),el('p','',spot.access),el('p','',spot.launch));
+  const pin=el('span','df-map-pin '+(spot.status==='fished'?'df-pin-fished':'df-pin-want'),symbol);
+  const title=[spot.name,status,label].join(' · ');
+  const icon=L.divIcon({className:'df-location-icon',html:pin,iconSize:[34,42],iconAnchor:[17,38],popupAnchor:[0,-32]});
+  const marker=L.marker([spot.latitude,spot.longitude],{icon,title}).bindPopup(popup);
+  markerByKey.set('spot:'+spot.id,marker);
+  markers.addLayer(marker);
+ }
 
  markers.addTo(map);
  // Fit only after the visible container has completed layout. A hidden map
@@ -213,7 +231,7 @@ function init(){
  const mp=panel('Catch map');mp.children[0].id='df-map-heading';
  const toggle=el('div','df-map-toggle');toggle.setAttribute('role','group');toggle.setAttribute('aria-label','Map view');
  for(const [value,label] of [['catches','Catch map'],['spots','Saved spots']]){const b=button('df-mode-'+value,label);b.setAttribute('aria-pressed',String(value==='catches'));b.onclick=()=>setMapMode(value);toggle.append(b);}mp.append(toggle);
- const legend=el('p','df-spot-legend');legend.id='df-spot-legend';legend.hidden=true;legend.append(el('span','df-legend-fished','● Fished'),el('span','df-legend-want','● Want to try'));mp.append(legend);
+ const legend=el('p','df-spot-legend');legend.id='df-spot-legend';legend.hidden=true;legend.append(el('span','df-legend-fished','● Fished'),el('span','df-legend-want','● Want to try'));for(const {symbol,label} of spotSymbols.values())legend.append(el('span','',symbol+' '+label));mp.append(legend);
  mp.append(el('p','df-privacy','Opening the Map tab loads map tiles when online. Tiles come from OpenStreetMap and can reveal the area shown to the provider. Your catch database and photos are not uploaded.'));
  const provenance=el('p','df-privacy');provenance.id='df-map-source-note';
  provenance.textContent='Catch pins use saved catch GPS. Switch to Saved spots to view planned and fished locations.';

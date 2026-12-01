@@ -79,7 +79,7 @@ function spotRows(){return new Promise((resolve,reject)=>{const r=db.transaction
 function writeSpot(record,remove=false){return new Promise((resolve,reject)=>{const tx=db.transaction(SPOTS,'readwrite'),store=tx.objectStore(SPOTS);if(remove)store.delete(record.id);else store.put(record);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);tx.onerror=()=>{};});}
 const spotFields = {
  name:'spot-title', waterbody:'spot-waterbody', access:'spot-access', launch:'spot-launch',
- latitude:'spot-lat', longitude:'spot-lon', status:'spot-status'
+ latitude:'spot-lat', longitude:'spot-lon', status:'spot-status', targetSpecies:'spot-target'
 };
 const spotPlanFields = {
  trailhead:'spot-trailhead', latitude:'spot-trailhead-lat', longitude:'spot-trailhead-lon',
@@ -103,6 +103,7 @@ function spotLinkUrl(value,label){
 
 function validateSpot(s){
  if(!s||typeof s.id!=='string'||!s.id||typeof s.name!=='string'||!s.name.trim()||s.name.length>100||!['want','fished'].includes(s.status))throw Error('Invalid saved spot');
+ if(s.targetSpecies!=null&&!['','trout','bass','both'].includes(s.targetSpecies))throw Error('Invalid spot target species');
  for(const [k,max] of [['waterbody',100],['access',1500],['launch',1500]])if(typeof s[k]!=='string'||s[k].length>max)throw Error('Invalid spot notes');
  if(!validSpotCoordinates(s.latitude,s.longitude))throw Error('Invalid spot coordinates');
  const plan=s.plan;
