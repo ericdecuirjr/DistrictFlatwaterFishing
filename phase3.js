@@ -166,7 +166,8 @@ function updateMarkers(){
   const status=spot.status==='fished'?'Fished':'Want to try';
   const popup=el('div');
   popup.append(el('strong','',spot.name),el('p','',status+' · '+spot.waterbody),el('p','','Ideal for: '+label),el('p','',spot.access),el('p','',spot.launch));
-  const pin=el('span','df-map-pin '+(spot.status==='fished'?'df-pin-fished':'df-pin-want'),symbol);
+  const pinClass=spot.status==='fished'?'df-pin-fished':'df-pin-want';
+  const pin='<span class="df-map-pin '+pinClass+'">'+symbol+'</span>';
   const title=[spot.name,status,label].join(' · ');
   const icon=L.divIcon({className:'df-location-icon',html:pin,iconSize:[34,42],iconAnchor:[17,38],popupAnchor:[0,-32]});
   const marker=L.marker([spot.latitude,spot.longitude],{icon,title}).bindPopup(popup);
