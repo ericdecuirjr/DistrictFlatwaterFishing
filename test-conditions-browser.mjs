@@ -38,28 +38,29 @@ try {
     const time='2026-12-12T12:00';
     return new Response(JSON.stringify({current:{time,temperature_2m:a?45:55,weather_code:0,wind_speed_10m:a?4:13,pressure_msl:a?1000:1030}}));
    }
-   const id=u.searchParams.get('monitoring_location_id'),time=Date.now()-60000;
+   const id=u.searchParams.get('monitoring_location_id'),time=Date.now()-(id==='USGS-01649000'?3*3600000:60000);
    const features=[24,3,0].map(h=>({properties:{monitoring_location_id:id,parameter_code:'00060',unit_of_measure:'ft3/s',
     time:new Date(time-h*3600000).toISOString(),value:String((id==='USGS-01646500'?120:220)-h)}}));
-   if(id==='USGS-01646500'&&window.testSlowA)await new Promise(r=>setTimeout(r,1500));
+   if(id==='USGS-01647000'&&window.testSlowA)await new Promise(r=>setTimeout(r,1500));
    return new Response(JSON.stringify({features}));
   };
  }.toString()+')()'});
  await send('Page.navigate',{url:'http://127.0.0.1:8765'});
  await wait('window.__DF_CATCH_APP_BOOT?.initialized');
  await wait("!document.querySelector('#df-launch-splash')");
- await evaluate("new Promise((resolve,reject)=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,t=d.transaction('spots','readwrite');for(const s of [{id:'a',name:'A creek',latitude:39,longitude:-77,gauge:{id:'01646500',role:'proxy',min:100,max:150}},{id:'b',name:'B creek',latitude:40,longitude:-77,gauge:{id:'01648000',role:'proxy',min:200,max:250}},{id:'c',name:'C trail',latitude:null,longitude:null,plan:{latitude:40,longitude:-77}},{id:'d',name:'D no location',latitude:null,longitude:null}])t.objectStore('spots').put({...s,status:'want',targetSpecies:'both'});t.oncomplete=()=>{d.close();resolve()};t.onerror=reject;}})");
+ await evaluate("new Promise((resolve,reject)=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,t=d.transaction('spots','readwrite');for(const s of [{id:'a',name:'A creek',latitude:39,longitude:-77,gauge:{id:'01646500',role:'proxy',min:100,max:150}},{id:'b',name:'B creek',latitude:40,longitude:-77,gauge:{id:'01648000',role:'proxy',min:200,max:250}},{id:'c',name:'C trail',latitude:null,longitude:null,plan:{latitude:40,longitude:-77}},{id:'d',name:'D no location',latitude:null,longitude:null},{id:'e',name:'E delayed',latitude:39,longitude:-77,gauge:{id:'01647000',role:'proxy',min:100,max:150}},{id:'f',name:'F stale',latitude:40,longitude:-77,gauge:{id:'01649000',role:'proxy',min:100,max:150}}])t.objectStore('spots').put({...s,status:'want',targetSpecies:'both'});t.oncomplete=()=>{d.close();resolve()};t.onerror=reject;}})");
  await click('#tab-more');await click('#tab-home');
  const select=async id=>evaluate("(()=>{const e=document.querySelector('#home-water');e.value="+JSON.stringify(id)+";e.dispatchEvent(new Event('change'));})()");
  const metrics=(wind,flow)=>"document.querySelector('#wind-val').textContent==="+JSON.stringify(wind)+"&&document.querySelector('#flow-val').textContent==="+JSON.stringify(flow);
  await wait(metrics('4 mph','120 cfs'));
  await wait("document.querySelector('#pressure-val').textContent==='29.53 inHg'");
  await evaluate('window.testSlowA=true');
- await select('b');await select('a');await select('b');
+ await select('e');await select('b');
  await wait(metrics('13 mph','220 cfs'));await sleep(1800);
  if(!await evaluate(metrics('13 mph','220 cfs')))throw Error('Late response overwrote selected spot');
  await select('c');await wait(metrics('13 mph','—'));
  await wait("document.querySelector('#pressure-val').textContent==='30.42 inHg'");
+ await select('f');await wait(metrics('13 mph','—'));await wait("document.querySelector('#water-detail').textContent.includes('Stale')");
  await select('d');await wait(metrics('—','—'));
  await evaluate("window.testConditionsOffline=true;Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});");
  await select('a');
