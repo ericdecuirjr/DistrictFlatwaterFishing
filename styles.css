@@ -224,3 +224,20 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #b4
  #screen-home .intro .stats{gap:12px;grid-template-columns:auto auto}
  #screen-home .stats div:last-child{grid-column:1/-1;display:flex;align-items:center;gap:7px;flex-direction:row-reverse;justify-content:end}
 }
+
+/* Stream gauges */
+.hydro{overflow-wrap:anywhere;border-top:4px solid #287685}
+.hydro h2{margin:5px 0 14px}
+.hydro h3{margin:12px 0 6px}
+.hydro p,.hydro small,#gauge-results p{line-height:1.5;font-size:.86rem}
+.hydro .button,#gauge-results .button{margin:6px 6px 6px 0;white-space:normal}
+.hydro a,#gauge-results a{color:#155c67}
+.hydro .forecast-grid div{background:#edf5f6}
+.hydro small{display:block;color:#486368;font-size:.75rem}
+.hydro svg{display:block;width:100%;background:#f2f7f6;border-radius:12px;margin:8px 0}
+.hydro input[type=range]{accent-color:#155c67;padding:0;min-height:38px}
+.hydro .gauge-row,#gauge-results>div,#water-compare{padding:12px 0;border-top:1px solid #dbe6df;margin-top:12px}
+.gauge-rating{display:inline-block;padding:5px 10px;border-radius:20px;font-weight:750;font-size:.8rem;background:#e6ecec;color:#345}
+.gauge-rating.preferred{background:#d4f1df;color:#105536}
+.gauge-rating.marginal{background:#fff0bf;color:#735108}
+.gauge-rating.unfavorable{background:#ffe0dc;color:#902f25}
