@@ -35,7 +35,7 @@
       <img class="intro-emblem" src="./branding-logo.svg" alt="District Flatwater Fishing bass and fleur-de-lis emblem" width="240" height="240" />
     </section>
       <div class="home-shortcuts"><button id="home-log" class="button primary" type="button">+ Log a catch</button><button class="button secondary" data-tab="spots" type="button">Saved spots</button></div>
-      <button hidden id="home-trip" class="button secondary" data-tab="log"></button>
+      <button id="home-trip" class="button primary" type="button">Start fishing →</button>
       <section class="panel outlook" aria-label="Fishing outlook">
         <div class="eyebrow">PLAN YOUR OUTING</div>
         <h2>Fishing outlook</h2>
@@ -63,7 +63,47 @@
     <section id="screen-log" class="screen" aria-labelledby="log-heading" hidden>
       <div class="section-title"><div><div class="eyebrow">YOUR NEXT STORY</div><h2 id="log-heading">Log a catch</h2></div><small id="edit-label" hidden>Editing saved catch</small></div>
       <p class="form-guide">Start with a photo and species. Add a location or more details when you need them.</p>
-      <div class="panel" id="trip-panel"><h3>Fishing trip</h3><p id="trip-status" role="status"></p><div id="trip-start-fields"><label for="trip-name">Trip / waterbody name</label><input id="trip-name" maxlength="100" placeholder="e.g. Sleeter Lake morning"/><button id="start-trip" class="button secondary" type="button">Start trip</button></div><button id="end-trip" class="button secondary" type="button" hidden>End trip</button><button id="use-trip-context" class="button ghost" type="button">Use last trip location &amp; conditions</button><p class="helper">New catches join the active trip until you end it. Share the last catch’s location and conditions only when they still apply.</p><details><summary>Trip history &amp; summaries</summary><div id="trip-history"></div></details></div>
+      <div class="panel" id="trip-panel">
+        <div class="eyebrow">FISHING TRIP</div>
+        <p id="trip-status" role="status"></p>
+        <div id="trip-start-fields">
+          <label for="trip-site">Saved spot</label>
+          <select id="trip-site"><option value="">No saved spot</option></select>
+          <label for="trip-name">Trip / waterbody name</label>
+          <input id="trip-name" maxlength="100" placeholder="e.g. Sleeter Lake morning"/>
+          <div class="two-col">
+            <div><label for="trip-target">Target species</label><input id="trip-target" maxlength="80" placeholder="e.g. Trout"/></div>
+            <div><label for="trip-first">Starting lure or fly</label><input id="trip-first" maxlength="120" placeholder="Optional"/></div>
+          </div>
+          <p class="helper">A linked spot uses rounded coordinates for Open-Meteo and its station number for USGS. Readings update every 30 minutes while open. No route recording.</p>
+          <button id="start-trip" class="button primary" type="button">Start fishing</button>
+        </div>
+        <div id="trip-live" hidden>
+          <div class="trip-board">
+            <small id="trip-caption"></small>
+            <strong id="trip-clock">00:00:00</strong>
+            <div id="trip-rate"></div>
+            <p id="trip-rig"></p>
+            <div id="trip-weather"></div>
+          </div>
+          <div class="trip-actions">
+            <button id="trip-log" type="button" class="button primary">Log catch</button>
+            <button id="trip-pause" type="button" class="button secondary">Pause</button>
+            <button id="trip-mark" type="button" class="button secondary">Mark location</button>
+            <button id="end-trip" class="button secondary" type="button">End trip</button>
+          </div>
+          <label for="trip-next">Change lure or fly</label>
+          <div class="trip-switch"><input id="trip-next" maxlength="120" placeholder="Lure, fly or bait"/><button type="button" class="button primary" id="trip-change">Switch</button></div>
+          <details><summary>Trip notes and rating</summary>
+            <label for="trip-notes">Notes</label><textarea id="trip-notes" maxlength="2000"></textarea>
+            <label for="trip-rating">Rating</label><select id="trip-rating"><option value="">Unrated</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select>
+            <button type="button" id="trip-save-notes" class="button secondary">Save notes</button>
+          </details>
+        </div>
+        <button id="use-trip-context" class="button ghost" type="button">Use last trip location &amp; conditions</button>
+        <details id="past-trips"><summary>Trip history &amp; summaries</summary><div id="trip-history"></div></details>
+        <button class="button ghost" type="button" id="trip-exit">Back to catch log</button>
+      </div>
       <div class="panel photo-panel">
         <h3>1 · Catch photo</h3>
 
