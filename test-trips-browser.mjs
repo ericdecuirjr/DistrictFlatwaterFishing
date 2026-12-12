@@ -27,7 +27,11 @@ try {
  console.log('Navigation:',await send('Page.navigate',{url:'http://127.0.0.1:8765'}));await wait('window.__DF_CATCH_APP_BOOT?.initialized');await wait("!document.querySelector('#df-launch-splash')");console.log('Packaged app initialized');
 
  const assert=(v,m)=>{if(!v)throw Error(m);};
- await click('#tab-more');await click('[data-tab=spots]');await wait("!document.querySelector('#screen-spots').hidden");
+ await click('#screen-home [data-tab=spots]');
+ await wait("!document.querySelector('#screen-spots').hidden");
+ await click('#tab-home');
+ await wait("!document.querySelector('#screen-home').hidden");
+ await click('#tab-more');await click('#screen-more [data-tab=spots]');await wait("!document.querySelector('#screen-spots').hidden");
  await fill('#spot-title','Lake launch');await fill('#spot-waterbody','Sleeter Lake');await fill('#spot-access','Public access');await fill('#spot-launch','Carry kayak to water');await fill('#spot-lat','39.1');await fill('#spot-lon','-77.7');await click('#spot-save');await wait("document.querySelector('#saved-spots-list').textContent.includes('Lake launch')");
  await click('#saved-spots-list button');
  await click('#spot-plan summary');
@@ -38,7 +42,7 @@ try {
  await fill('#spot-regulations-url','https://dwr.virginia.gov/fishing/regulations/');
  await fill('#spot-target','both');await fill('#spot-status','fished');await click('#spot-save');
  await wait("document.querySelector('#saved-spots-list').textContent.includes('Fished')");
- await send('Page.reload');await wait('window.__DF_CATCH_APP_BOOT?.initialized');await wait("!document.querySelector('#df-launch-splash')");await click('#tab-more');await click('[data-tab=spots]');await wait("document.querySelector('#saved-spots-list').textContent.includes('Carry kayak')");
+ await send('Page.reload');await wait('window.__DF_CATCH_APP_BOOT?.initialized');await wait("!document.querySelector('#df-launch-splash')");await click('#tab-more');await click('#screen-more [data-tab=spots]');await wait("document.querySelector('#saved-spots-list').textContent.includes('Carry kayak')");
  assert(await evaluate("document.querySelector('#saved-spots-list').textContent.includes('Fished')"),'Saved spot survives reopen');
  assert(await evaluate(`(() => {
   const list=document.querySelector('#saved-spots-list');
