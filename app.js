@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'3.15.0'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'3.16.0'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '3.15.0';
+const VERSION = '3.16.0';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -559,9 +559,139 @@ if(batch){batch.saved++;batch.items[batch.index]=null;batch.index++;await loadBa
 notify(editingId?'Catch updated.':'Catch saved to this device.');resetForm();await refreshStats();await renderTrips();tab(logAnother?'log':'gallery');}catch(e){notify('Saving failed: '+(e?.message||String(e))+'. Check device storage and try a smaller photo.',true);}finally{$('save-btn').disabled=false;$('save-another').disabled=false;renderBatch();}}
 async function refreshStats(){const data=await getAll();$('total-catches').textContent=String(data.length);$('total-species').textContent=String(new Set(data.map(x=>String(x.species||'').trim().toLowerCase()).filter(Boolean)).size);data.sort((a,b)=>Date.parse(b.capturedAt)-Date.parse(a.capturedAt));$('latest-date').textContent=data.length?shortDate(data[0].capturedAt):'—';}
 let homeUrls=[];
+let forecastRequest;
+let homeRevision=0;
+function renderOutlook(spots,trips,catches){
+ const target=$('home-target'),water=$('home-water'),pattern=$('home-pattern');
+ const weather=$('home-weather'),check=$('home-fetch');
+ const trip=trips.find(t=>!t.endedAt);
+ $('home-trip').hidden=!trip;
+ if(trip)$('home-trip').textContent='Resume trip · '+trip.name+' →';
+ $('home-day').textContent=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}).toUpperCase();
+ const normalize=value=>String(value||'').trim().toLowerCase();
+ const history=new Map();
+ for(const row of catches){
+  const key=normalize(row.spotName);
+  if(!key)continue;
+  if(!history.has(key))history.set(key,[]);
+  history.get(key).push(row);
+ }
+ function list(keepSelection){
+  const previous=water.value;
+  const species=target.value;
+  const ranked=spots.filter(s=>!species||s.targetSpecies===species||s.targetSpecies==='both')
+   .map(spot=>({spot,rows:(history.get(normalize(spot.name))||[]).filter(c=>!species||normalize(c.species).split(/\s+/).includes(species))}))
+   .sort((a,b)=>b.rows.length-a.rows.length||a.spot.name.localeCompare(b.spot.name));
+  water.replaceChildren(...ranked.map(({spot})=>new Option(spot.name,spot.id)));
+  if(keepSelection&&ranked.some(r=>r.spot.id===previous))water.value=previous;
+  water.disabled=!ranked.length;
+  if(!ranked.length)water.add(new Option('No matching spots',''));
+  function select(){
+   forecastRequest?.abort();forecastRequest=null;
+   pattern.replaceChildren();weather.replaceChildren();
+   check.hidden=$('home-source').hidden=true;
+   const selected=ranked[water.selectedIndex];
+   if(!selected){
+    pattern.append(node('p',null,spots.length?'Choose All species or update your saved spot targets.':'Add a location in Saved spots to see your catch history and local forecast.'));
+    return;
+   }
+   const {spot,rows}=selected;
+   const tags=[spot.status==='want'?'Want to try':'Fished',({both:'Trout & bass',bass:'Bass',trout:'Trout'})[spot.targetSpecies],spot.waterbody];
+   if(spot.plan?.hikeMiles!=null)tags.push(spot.plan.hikeMiles+' mi one way');
+   pattern.append(node('p',null,tags.filter(Boolean).join(' · ')));
+   const latest=rows[0];
+   pattern.append(node('strong',null,rows.length+' matching '+(rows.length===1?'catch':'catches')));
+   if(latest)pattern.append(node('p',null,['Last catch on '+shortDate(latest.capturedAt),latest.species,latest.lure].filter(Boolean).join(' · ')));
+   pattern.append(node('small',null,'Sorted by catch count for the selected species. Matches use the saved spot name.'));
+   if(spot.plan){
+    appendSpotLink(pattern,'Stream gauge',spot.plan.gaugeUrl);
+    appendSpotLink(pattern,'Regulations',spot.plan.regulationsUrl);
+   }
+   const point=Number.isFinite(spot.latitude)?spot:spot.plan;
+   if(!Number.isFinite(point?.latitude)||!Number.isFinite(point.longitude)){
+    pattern.append(node('p',null,'Add spot or trailhead coordinates in Saved spots for a forecast.'));
+    return;
+   }
+   check.hidden=$('home-source').hidden=false;
+   check.disabled=false;
+   check.textContent=point===spot?'Check forecast':'Check trailhead forecast';
+   check.onclick=()=>loadOutlook(point,weather,check);
+  }
+  water.onchange=select;
+  select();
+ }
+ target.onchange=()=>list(false);
+ list(true);
+}
+
+async function loadOutlook(point,host,button){
+ const request=forecastRequest=new AbortController();
+ const timer=setTimeout(()=>request.abort(),12000);
+ button.disabled=true;
+ host.replaceChildren(node('p',null,'Checking conditions…'));
+ const params=new URLSearchParams({
+  latitude:point.latitude.toFixed(2),longitude:point.longitude.toFixed(2),
+  current:'temperature_2m,wind_speed_10m,weather_code,pressure_msl',
+  hourly:'pressure_msl,precipitation_probability,wind_speed_10m,weather_code',
+  daily:'sunrise,sunset,temperature_2m_max,temperature_2m_min',
+  timezone:'auto',temperature_unit:'fahrenheit',wind_speed_unit:'mph',forecast_days:2,past_days:1
+ });
+ try{
+  const response=await fetch('https://api.open-meteo.com/v1/forecast?'+params,{signal:request.signal});
+  if(!response.ok)throw Error();
+  const {current:c,daily:d,hourly:h}=await response.json();
+  if(request.signal.aborted)return;
+  if(!Number.isFinite(c?.temperature_2m)||!c.time)throw Error();
+  const day=c.time.slice(0,10),i=d?.time?.indexOf(day)??-1;
+  const hour=h?.time?.indexOf(c.time.slice(0,13)+':00')??-1;
+  const delta=c.pressure_msl-h?.pressure_msl?.[hour-3];
+  const trend=hour>=3&&Number.isFinite(h?.pressure_msl?.[hour-3])?
+   (Math.abs(delta)<1?'Steady':delta>0?'Rising':'Falling')+' over 3h':'';
+  const grid=node('div','forecast-grid');
+  function metric(label,value){
+   const cell=node('div',null,label);
+   cell.append(node('strong',null,value));grid.append(cell);
+  }
+  metric(wmoName(c.weather_code),Math.round(c.temperature_2m)+'°F air');
+  if(Number.isFinite(c.wind_speed_10m))metric('Wind',Math.round(c.wind_speed_10m)+' mph');
+  if(Number.isFinite(c.pressure_msl))metric(trend||'Pressure',Math.round(c.pressure_msl)+' hPa');
+  if(Number.isFinite(d?.temperature_2m_max?.[i])&&Number.isFinite(d?.temperature_2m_min?.[i]))
+   metric('High / low',Math.round(d.temperature_2m_max[i])+'° / '+Math.round(d.temperature_2m_min[i])+'°F');
+  if(d?.sunrise?.[i]&&d?.sunset?.[i])metric('Sunrise / sunset',d.sunrise[i].slice(11)+' / '+d.sunset[i].slice(11));
+  host.replaceChildren(grid);
+  // Compare full daylight hours, favoring lower precipitation and lighter winds.
+  const options=[];
+  for(const [j,time] of (h?.time||[]).entries()){
+   const k=d?.time?.indexOf(time.slice(0,10))??-1;
+   const rain=h.precipitation_probability?.[j],wind=h.wind_speed_10m?.[j];
+   if(time<c.time||k<0||!(time>=d.sunrise?.[k]&&h.time[j+1]<=d.sunset?.[k]))continue;
+   if(!Number.isFinite(rain)||!Number.isFinite(wind)||!Number.isFinite(h.weather_code?.[j]))continue;
+   if(rain>40||wind>15||h.weather_code[j]>=95)continue;
+   options.push({time,end:h.time[j+1],rain,wind,score:rain+2*wind});
+  }
+  const best=options.sort((a,b)=>a.score-b.score)[0];
+  if(best){
+   host.append(node('strong',null,'Daylight pick'+' · '+(best.time.startsWith(day)?'Today':'Tomorrow')+' '+best.time.slice(11)+'–'+best.end.slice(11)),
+    node('p',null,Math.round(best.rain)+'% precipitation · '+Math.round(best.wind)+' mph wind. Based on wind and precipitation only.'));
+  }else host.append(node('p',null,'No light-wind, lower-rain daylight hour found through tomorrow.'));
+  host.append(node('small',null,'Forecast for '+c.time.replace('T',' · ')));
+  button.textContent='Refresh forecast';
+ }catch{
+  if(forecastRequest===request)host.replaceChildren(node('p',null,'Forecast unavailable. Check your connection and try again.'));
+ }finally{
+  clearTimeout(timer);
+  if(forecastRequest===request)button.disabled=false;
+ }
+}
+
 async function renderHome(){
  const host=$('home-recent');if(!host)return;
- const rows=(await getAll()).sort((a,b)=>Date.parse(b.capturedAt)-Date.parse(a.capturedAt)).slice(0,3);
+ const revision=++homeRevision;
+ const [all,spots,trips]=await Promise.all([getAll(),spotRows(),tripRows()]);
+ if(revision!==homeRevision)return;
+ all.sort((a,b)=>Date.parse(b.capturedAt)-Date.parse(a.capturedAt));
+ renderOutlook(spots,trips,all);
+ const rows=all.slice(0,3);
  for(const url of homeUrls)URL.revokeObjectURL(url);homeUrls=[];host.replaceChildren();
  if(!rows.length){const empty=node('div','empty');empty.append(node('h3',null,'Your first catch starts here'),node('p',null,'Add a photo to build your private fishing logbook.'));host.append(empty);return;}
  for(const item of rows){const button=node('button','recent-catch');button.type='button';const img=node('img');const url=URL.createObjectURL(item.photo);homeUrls.push(url);img.src=url;img.alt='';const copy=node('span');copy.append(node('strong',null,item.species),node('small',null,shortDate(item.capturedAt)+(item.spotName?' · '+item.spotName:'')),node('small',null,item.lengthIn?(item.photoMeasurement?'~':'')+item.lengthIn+' in':'View catch →'));button.append(img,copy);button.onclick=()=>showCatch(item);host.append(button);}

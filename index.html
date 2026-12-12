@@ -26,17 +26,28 @@
   </div>
   <main>
     <section id="screen-home" class="screen" aria-labelledby="home-heading">
-      <div class="section-title"><div><div class="eyebrow">YOUR FISHING LOGBOOK</div><h2 id="home-heading">Back on the water.</h2></div></div>
-    <section class="intro" aria-label="District Flatwater Fishing banner">
+      <section class="intro" aria-label="District Flatwater Fishing banner">
       <div class="intro-copy">
-        <div class="eyebrow">District Flatwater Fishing · Catch Log</div>
-        <h1>Every catch tells <em>a story.</em></h1>
-        <p>Keep the photo, the place, and the conditions — all together.</p>
+        <div class="eyebrow" id="home-day"></div>
+        <h2 id="home-heading">Fishing logbook</h2>
         <div class="stats"><div><strong id="total-catches">0</strong><span>Catches</span></div><div><strong id="total-species">0</strong><span>Species</span></div><div><strong id="latest-date">—</strong><span>Last catch</span></div></div>
       </div>
       <img class="intro-emblem" src="./branding-logo.svg" alt="District Flatwater Fishing bass and fleur-de-lis emblem" width="240" height="240" />
     </section>
-      <div class="home-shortcuts"><button id="home-log" class="button primary" type="button">+ Log a catch</button><button class="button secondary" data-tab="map" type="button">Explore saved spots</button></div>
+      <div class="home-shortcuts"><button id="home-log" class="button primary" type="button">+ Log a catch</button><button class="button secondary" data-tab="spots" type="button">Saved spots</button></div>
+      <button hidden id="home-trip" class="button secondary" data-tab="log"></button>
+      <section class="panel outlook" aria-label="Fishing outlook">
+        <div class="eyebrow">PLAN YOUR OUTING</div>
+        <h2>Fishing outlook</h2>
+        <label for="home-target">Target species</label>
+        <select id="home-target"><option value="">All species</option><option value="trout">Trout</option><option value="bass">Bass</option></select>
+        <label for="home-water">Saved spot</label>
+        <select id="home-water"></select>
+        <div id="home-pattern" aria-live="polite"></div>
+        <div id="home-weather" aria-live="polite"></div>
+        <button type="button" class="button primary" id="home-fetch" hidden>Check forecast</button>
+        <small id="home-source" hidden>Uses approximate spot coordinates with <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Times are local to the spot.</small>
+      </section>
       <div class="section-title"><h2>Recent catches</h2><button class="button ghost compact" data-tab="gallery" type="button">View all →</button></div>
       <div id="home-recent" class="home-recent"></div>
       <div class="panel home-backup"><h3>Keep your logbook safe</h3><p>Photos and catches live on this device. Keep a backup before changing phones.</p><button class="button secondary" type="button" data-tab="settings">Backup & storage</button></div>
