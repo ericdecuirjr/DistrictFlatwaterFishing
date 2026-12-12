@@ -41,7 +41,7 @@
         <button disabled type="button" id="flow-button" aria-label="Check USGS flow"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M2 7q3-3 6 0t6 0t7 0M2 12q3-3 6 0t6 0t7 0M2 17q3-3 6 0t6 0t7 0"/></svg>Flow<strong id="flow-val">—</strong></button>
       </div>
       <div class="home-shortcuts">
-        <button id="home-trip" class="button primary" type="button">Start fishing →</button>
+        <button id="home-trip" class="button primary" type="button"><svg class="v-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 21 14 5q5-6 7 1v8q0 4-4 2l-1-2M9 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><span id="home-trip-label">Start fishing →</span></button>
         <button id="home-log" class="button secondary" type="button"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>Log catch</button>
       </div>
       <section class="panel outlook" aria-label="Fishing outlook">
@@ -204,7 +204,7 @@
     </section>
     <section id="screen-gallery" class="screen" aria-labelledby="gallery-heading" hidden>
       <div class="section-title"><div><div class="eyebrow">YOUR COLLECTION</div><h2 id="gallery-heading">Catch gallery</h2></div><button id="new-from-gallery" class="button secondary compact" type="button">+ Add catch</button></div>
-<div class="chips" id="gallery-chips"><button type="button" data-filter="" aria-pressed="true">All</button><button type="button" data-filter="trout" aria-pressed="false">Trout</button><button type="button" data-filter="bass" aria-pressed="false">Bass</button><button type="button" data-filter="favorites" aria-pressed="false">♥ Favorites</button></div><details class="filters"><summary id="filter-summary">Search &amp; filters</summary><div class="panel filter-bar"><div class="gallery-search"><label for="catch-search">Search catches</label><input id="catch-search" type="search" placeholder="Species, spot, lure or notes"/></div><div><label for="species-filter">Species</label><select id="species-filter"><option value="">All species</option></select></div><div><label for="sort-by">Sort by</label><select id="sort-by"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="az">Species A–Z</option><option value="za">Species Z–A</option></select></div></div>
+<div class="chips" id="gallery-chips"><button type="button" data-filter="" aria-pressed="true">All</button><button type="button" data-filter="trout" aria-pressed="false"><svg class="v-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q9 5 17 11L22 8l-1 4 1 4-5-3Q9 19 2 12ZM9 9l2-3 3 3M6 12h.1M11 12h.1M14 11h.1"/></svg>Trout</button><button type="button" data-filter="bass" aria-pressed="false"><svg class="v-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 11Q9 5 17 11l5-4-1 5 1 5-5-4Q8 21 2 13l3-1zM8 8l1-3 2 2 2-2 2 5M9 13l8-1M7 10h.1"/></svg>Bass</button><button type="button" data-filter="favorites" aria-pressed="false">♥ Favorites</button></div><details class="filters"><summary id="filter-summary">Search &amp; filters</summary><div class="panel filter-bar"><div class="gallery-search"><label for="catch-search">Search catches</label><input id="catch-search" type="search" placeholder="Species, spot, lure or notes"/></div><div><label for="species-filter">Species</label><select id="species-filter"><option value="">All species</option></select></div><div><label for="sort-by">Sort by</label><select id="sort-by"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="az">Species A–Z</option><option value="za">Species Z–A</option></select></div></div>
       </details><div id="gallery-grid" class="gallery-grid"></div><div id="gallery-empty" class="empty"><span>🎣</span><h3>No catches to show</h3><p>Photograph your first catch to begin your logbook.</p></div>
     </section>
     <section id="screen-settings" class="screen" aria-labelledby="settings-heading" hidden>
@@ -311,18 +311,18 @@
   <dialog id="catch-dialog" class="catch-dialog"><div id="dialog-content"></div><form method="dialog"><button class="button secondary" type="submit">Close</button></form></dialog>
   <footer>District Flatwater <span>•</span> Made for days on the water.</footer>
   <nav id="app-bottom-nav" class="bottom-nav" aria-label="Main navigation">
-    <button id="tab-home" class="bottom-nav-item active" type="button" data-tab="home" aria-current="page" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg><span>Home</span></button>
+    <button id="tab-home" class="bottom-nav-item active" type="button" data-tab="home" aria-current="page" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 3l10 8M5 9v8h14V9M10 17v-5h4v5M2 21q2-2 5 0t5 0t5 0t5 0"/></svg><span>Home</span></button>
     <button id="tab-map" class="bottom-nav-item" type="button" data-tab="map" aria-label="Fishing locations map">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span>Map</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M17 7l-3 7-7 3 3-7zM10 10l4 4"/></svg><span>Map</span>
     </button>
     <button id="tab-log" class="bottom-nav-item" type="button" data-tab="log" aria-label="Log catch">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Catch</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6v9a5 5 0 0 1-10 0v-4l3 3M16 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 10h6M20 7v6"/></svg><span>Catch</span>
     </button>
     <button id="tab-gallery" class="bottom-nav-item" type="button" data-tab="gallery" aria-label="Catch gallery">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Gallery</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM5 15l4-5 4 4 2-2 4 4M17 8h.1M6 22h12"/></svg><span>Gallery</span>
     </button>
     <button id="tab-more" class="bottom-nav-item" type="button" data-tab="more" aria-label="More settings and tools">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v13H3zM8 7V4h8v3M3 12h7m4 0h7M10 11h4v4h-4z"/></svg><span>More</span>
     </button>
   </nav>
   <script src="./gps-coordinates.js" defer></script>
