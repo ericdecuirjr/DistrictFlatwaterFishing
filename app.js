@@ -443,7 +443,7 @@ function waterPanel(s,spots){
  }else{
   appendSpotLink(detail,stationLabel(s),stationUrl(station(s)));
   const body=node('div');
-  const load=waterButton('Check water',async()=>{
+  async function loadWater(){
    load.disabled=true;body.textContent='Checking USGS…';
    try{
     const data=await series(station(s),1.125);
@@ -460,8 +460,10 @@ function waterPanel(s,spots){
     load.textContent='Check again';
    }catch{body.textContent='USGS unavailable. Check your connection or station number and retry.';}
    finally{load.disabled=false;}
-  });
+  }
+  const load=waterButton('Check water',loadWater);
   detail.append(load,body,node('small',null,'USGS observations are reused for up to five minutes.'));
+  loadWater();
  }
  if(linked.length<2)return;
  const list=node('div');
@@ -1488,6 +1490,7 @@ function renderOutlook(spots,trips,catches){
    check.disabled=false;$('wind-button').disabled=false;
    check.textContent=point===spot?'Check forecast':'Check trailhead forecast';
    check.onclick=()=>loadOutlook(point,weather,check);
+   loadOutlook(point,weather,check);
   }
   water.onchange=select;
   select();
