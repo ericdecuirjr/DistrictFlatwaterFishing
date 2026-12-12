@@ -194,3 +194,33 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #b4
 @media(prefers-reduced-motion:reduce){.screen{animation:none}}
 /* Keep save/error feedback clear of the fixed navigation. */
 .toast{bottom:calc(var(--df-nav-height) + var(--df-nav-safe) + 14px);z-index:140}
+
+/* Home */
+#screen-home .intro{background:radial-gradient(ellipse at 95% 110%,#356d54,transparent 62%),#08392e;align-items:center}
+#screen-home .intro-emblem{height:auto;width:clamp(82px,24vw,140px);max-width:100%}
+#screen-home .intro .eyebrow,.outlook .eyebrow{letter-spacing:.14em;font-weight:800}
+#screen-home .intro .eyebrow{color:#ffda78}
+#home-heading{font-size:clamp(1.4rem,5.6vw,2.3rem);letter-spacing:-.04em;margin:6px 0;color:white}
+#screen-home .stats{display:grid;grid-template-columns:auto auto 1fr}
+#screen-home .stats strong{white-space:nowrap}
+#screen-home .stats #latest-date{font-size:.92rem}
+#screen-home .home-shortcuts{margin:12px 0 18px}
+#home-trip{width:100%;margin-bottom:12px;overflow-wrap:anywhere}
+#screen-home .outlook{padding:clamp(16px,4vw,28px);overflow-wrap:anywhere;border-top:4px solid #d7ac41}
+.outlook h2{margin:5px 0 12px;letter-spacing:-.035em}
+.outlook .eyebrow{color:#486952;font-size:.7rem}
+.outlook select{font-weight:650;background:#f6f8f4;text-overflow:ellipsis}
+.outlook p,.outlook small{font-size:.87rem;line-height:1.5}
+.outlook small{color:#50685d;font-size:.76rem;margin-top:10px}
+.outlook small:not([hidden]){display:block}
+.outlook a{color:inherit}
+.outlook .button{margin:4px 6px 2px 0}
+#home-fetch{width:100%}
+.forecast-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:14px 0}
+.forecast-grid div{background:#edf3ed;border-radius:12px;padding:12px;font-size:.78rem}
+.forecast-grid strong{display:block;font-size:1rem;margin-top:4px}
+@media(max-width:540px){
+ #screen-home .intro{grid-template-columns:1fr 28%;padding:18px 16px}
+ #screen-home .intro .stats{gap:12px;grid-template-columns:auto auto}
+ #screen-home .stats div:last-child{grid-column:1/-1;display:flex;align-items:center;gap:7px;flex-direction:row-reverse;justify-content:end}
+}
