@@ -241,3 +241,28 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #b4
 .gauge-rating.preferred{background:#d4f1df;color:#105536}
 .gauge-rating.marginal{background:#fff0bf;color:#735108}
 .gauge-rating.unfavorable{background:#ffe0dc;color:#902f25}
+
+/* Fishing mode */
+#screen-log.fishing > :not(#trip-panel):not(.section-title){display:none}
+#trip-exit{display:none}
+.fishing #trip-exit{display:block}
+#trip-panel{overflow-wrap:anywhere}
+#trip-panel details{margin-top:16px}
+#trip-panel summary{font-weight:750;cursor:pointer;padding:12px 0}
+#start-trip,#trip-save-notes{width:100%;margin-top:12px}
+.trip-board{background:linear-gradient(135deg,#08392e,#195845);color:white;border-radius:18px;padding:20px;text-align:center}
+#trip-caption{font-size:.85rem;font-weight:700;color:#ffda78}
+#trip-clock{display:block;font-size:clamp(2rem,10vw,3.5rem);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+#trip-rig{font-weight:750;margin:10px 0;color:#ffe199}
+#trip-weather{border-top:1px solid #ffffff40;padding-top:10px;font-size:.86rem;line-height:1.6}
+.trip-actions,.trip-switch{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.trip-switch{grid-template-columns:minmax(0,1fr) auto}
+.trip-actions button{min-height:56px;padding:10px}
+#end-trip{color:#8b3022}
+.trip-summary{padding:14px 0;border-top:1px solid #cedbd3}
+.trip-summary p{line-height:1.5;font-size:.9rem;white-space:pre-line}
+.trip-summary .button{margin:3px 4px 3px 0}
+.trip-summary img{width:52px;height:46px;object-fit:cover;border-radius:8px;margin-right:8px}
+.trip-effort{width:100%;text-align:left;font-size:.85rem;border-collapse:collapse}
+.trip-effort td,.trip-effort th{padding:8px 4px;border-bottom:1px solid #dbe7df}
+.trip-effort td:first-child{width:48%}
