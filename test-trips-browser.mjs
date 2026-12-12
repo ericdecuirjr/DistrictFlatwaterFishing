@@ -71,8 +71,11 @@ try {
   return true;
  })()`);
  await click('#water-detail button');
- await wait("document.querySelector('#water-detail .preferred') && document.querySelector('#water-detail svg')");
- assert(await evaluate("document.querySelector('#water-detail').textContent.includes('24h change · +24 cfs')"),'Gauge change and preferred flow after reload');
+ await wait("Boolean(document.querySelector('#water-detail .preferred') && document.querySelector('#water-detail svg'))");
+ const summary=await evaluate("document.querySelector('#water-detail').innerText");
+ const change=summary.match(/24h change[^+\d-]*([+-]?\d+(?:[.,]\d+)?)\s*cfs/i);
+ assert(change && change[1]==='+24' && summary.includes('Rising') && summary.includes('Preferred'),
+  'Expected rising flow, +24 cfs and Preferred after reload. Received '+JSON.stringify(summary));
  console.log('Saved spot editing and trip planning persistence passed');
  // Seed an older database before upgrade, then reload the app.
  await evaluate(`new Promise((resolve,reject)=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,tx=d.transaction('catches','readwrite');tx.objectStore('catches').put({id:'legacy',species:'Bluegill',capturedAt:new Date().toISOString(),photo:new Blob(['old'],{type:'image/png'}),notes:'preserve me'});tx.oncomplete=()=>{d.close();resolve()};tx.onerror=reject;};})`);
