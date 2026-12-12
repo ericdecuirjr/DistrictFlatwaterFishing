@@ -32,8 +32,8 @@ try {
  await click('#tab-home');
  await wait("!document.querySelector('#screen-home').hidden");
  await click('#tab-more');await click('#screen-more [data-tab=spots]');await wait("!document.querySelector('#screen-spots').hidden");
- await fill('#spot-title','Lake launch');await fill('#spot-waterbody','Sleeter Lake');await fill('#spot-access','Public access');await fill('#spot-launch','Carry kayak to water');await fill('#spot-lat','39.1');await fill('#spot-lon','-77.7');await click('#spot-save');await wait("document.querySelector('#saved-spots-list').textContent.includes('Lake launch')");
- await click('#saved-spots-list button');
+ await click('#add-spot');await fill('#spot-title','Lake launch');await fill('#spot-waterbody','Sleeter Lake');await fill('#spot-access','Public access');await fill('#spot-launch','Carry kayak to water');await fill('#spot-lat','39.1');await fill('#spot-lon','-77.7');await click('#spot-save');await wait("document.querySelector('#saved-spots-list').textContent.includes('Lake launch')");
+ await click('#saved-spots-list summary');await click('#saved-spots-list .spot-info button');
  await click('#spot-plan summary');
  await fill('#spot-trailhead','North parking');await fill('#spot-trailhead-lat','39.2');
  await click('#spot-save');await wait("document.querySelector('#toast').textContent.includes('Trailhead: Enter both')");
@@ -79,7 +79,7 @@ try {
  console.log('Saved spot editing and trip planning persistence passed');
  // Seed an older database before upgrade, then reload the app.
  await evaluate(`new Promise((resolve,reject)=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,tx=d.transaction('catches','readwrite');tx.objectStore('catches').put({id:'legacy',species:'Bluegill',capturedAt:new Date().toISOString(),photo:new Blob(['old'],{type:'image/png'}),notes:'preserve me'});tx.oncomplete=()=>{d.close();resolve()};tx.onerror=reject;};})`);
- await click('#tab-log');await fill('#trip-name','Sleeter Lake morning');await click('#start-trip');await wait("document.querySelector('#trip-status').textContent.includes('Sleeter')");
+ await click('#tab-log');await click('#trip-tools');await fill('#trip-name','Sleeter Lake morning');await click('#start-trip');await wait("document.querySelector('#trip-status').textContent.includes('Sleeter')");
  const photo=async()=>{await evaluate(`(async()=>{const c=document.createElement('canvas');c.width=400;c.height=200;const blob=await new Promise(r=>c.toBlob(r,'image/png'));const dt=new DataTransfer();dt.items.add(new File([blob],'catch.png',{type:'image/png'}));const e=document.querySelector('#upload-input');e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await wait("!document.querySelector('#measure-photo').disabled");};
  await photo();await fill('#species','Largemouth bass');await fill('#lure','Worm');await fill('#technique','Texas rig');
  await fill('#gps-latitude','39.1');await fill('#gps-longitude','-77.7');await click('#save-another');
@@ -93,7 +93,7 @@ try {
  await photo();await fill('#species','Smallmouth bass');await click('#save-another');await waitForCount(2);
  await send('Page.reload');await wait('window.__DF_CATCH_APP_BOOT?.initialized');await wait("!document.querySelector('#df-launch-splash')");await click('#tab-log');await wait("!document.querySelector('#screen-log').hidden");
  assert(await evaluate("document.querySelector('#trip-status').textContent.includes('Sleeter')"),'Trip survives reload');
- await click('#end-trip');await wait("document.querySelector('#trip-status').textContent.includes('No active')");
+ await click('#trip-tools');await click('#end-trip');await wait("document.querySelector('#trip-status').textContent.includes('No active')");
  const records=await evaluate(`new Promise(resolve=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,q=d.transaction('catches').objectStore('catches').getAll();q.onsuccess=()=>{resolve(q.result.map(({photo,...c})=>c));d.close()}}})`);
  assert(records.length===3,'Expected legacy catch plus two new catches, found '+records.length);
  assert(records.find(c=>c.id==='legacy')?.notes==='preserve me','Legacy catch or original note missing after reload');
