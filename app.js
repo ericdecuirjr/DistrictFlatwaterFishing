@@ -1019,6 +1019,10 @@ async function loadOutlook(point,host,button){
 async function renderHome(){
  const host=$('home-recent');if(!host)return;
  const revision=++homeRevision;
+ // Retire the old gauge buttons before yielding to IndexedDB. A fast tap
+ // must never load readings into a panel that is about to be replaced.
+ $('water-detail').textContent='Loading saved spots…';
+ $('water-compare').replaceChildren();
  const [all,spots,trips]=await Promise.all([getAll(),spotRows(),tripRows()]);
  if(revision!==homeRevision)return;
  all.sort((a,b)=>Date.parse(b.capturedAt)-Date.parse(a.capturedAt));

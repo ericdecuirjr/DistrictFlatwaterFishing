@@ -41,3 +41,21 @@ assert.match(await seasonal(id,point(0,120)),/120% of seasonal median/);
 context.fetch=async()=>({ok:false,status:429});
 await assert.rejects(series(id,7,'00060'),/429/);
 console.log('Water checks passed');
+
+// With a pending IndexedDB read, stale gauge actions must already be gone.
+const detail={textContent:'Check water'},compare={replaceChildren(){this.cleared=true;}};
+let release;
+const pending=new Promise(resolve=>{release=resolve;});
+const controls={'water-detail':detail,'water-compare':compare,'home-recent':{}};
+const home=vm.createContext({
+ $:key=>controls[key],getAll:()=>pending,spotRows:async()=>[],tripRows:async()=>[],
+ renderOutlook:()=>{detail.textContent='Fresh controls';}
+});
+vm.runInContext('let homeRevision=0;'+source.slice(source.indexOf('async function renderHome()'),source.indexOf(' const rows=all.slice(0,3);'))+'}',home);
+const loading=home.renderHome();
+assert.equal(detail.textContent,'Loading saved spots…');
+assert.equal(compare.cleared,true);
+release([]);
+await loading;
+assert.equal(detail.textContent,'Fresh controls');
+console.log('Previous gauge controls retired before asynchronous Home refresh');
