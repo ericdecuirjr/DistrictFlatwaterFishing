@@ -48,6 +48,13 @@
         <button type="button" class="button primary" id="home-fetch" hidden>Check forecast</button>
         <small id="home-source" hidden>Uses approximate spot coordinates with <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Times are local to the spot.</small>
       </section>
+      <section class="panel hydro" aria-labelledby="water-title">
+        <div class="eyebrow">USGS · WATER CONDITIONS</div>
+        <h2 id="water-title">On the water</h2>
+        <div id="water-detail"></div>
+        <div id="water-compare"></div>
+        <p class="helper">Provisional readings · Times in your device’s time zone. Flow colors reflect personal preferences only. They cannot establish safe wading or boating conditions.</p>
+      </section>
       <div class="section-title"><h2>Recent catches</h2><button class="button ghost compact" data-tab="gallery" type="button">View all →</button></div>
       <div id="home-recent" class="home-recent"></div>
       <div class="panel home-backup"><h3>Keep your logbook safe</h3><p>Photos and catches live on this device. Keep a backup before changing phones.</p><button class="button secondary" type="button" data-tab="settings">Backup & storage</button></div>
@@ -126,7 +133,7 @@
           <p class="helper">Open-Meteo historical data are modeled estimates, not direct measurements. Time is matched to the closest UTC hour. Recent dates, older years, and some locations may lack data. Only the selected coordinates and date range are sent to Open-Meteo.</p>
         </div>
       </details>
-      <details class="panel form-section" id="details-section"><summary><span>More catch details</span><small>Optional · size, lure & spot</small></summary><div class="two-col"><div><label for="length">Length (inches)</label><input id="length" type="number" min="0" max="200" step="0.1" inputmode="decimal" placeholder="—" /></div><div><label for="weight">Weight (pounds)</label><input id="weight" type="number" min="0" max="2000" step="0.01" inputmode="decimal" placeholder="—" /></div></div><label for="lure">Bait / lure</label><input id="lure" type="text" maxlength="120" placeholder="What worked?" /><label for="technique">Technique</label><input id="technique" maxlength="120" placeholder="e.g. Fly fishing, jigging, topwater"/><p class="helper">Your last saved lure and technique fill in for the next catch. Change or clear them anytime.</p><label for="spot-name">Fishing spot name</label><input id="spot-name" maxlength="100" placeholder="e.g. North cove"/><label><input id="favorite-spot" type="checkbox" style="width:auto"/> Favorite fishing spot</label><label for="notes">Notes</label><textarea id="notes" rows="3" maxlength="1500" placeholder="Water conditions, technique, or a good story..."></textarea></details>
+      <details class="panel form-section" id="details-section"><summary><span>More catch details</span><small>Optional · size, lure & spot</small></summary><div class="two-col"><div><label for="length">Length (inches)</label><input id="length" type="number" min="0" max="200" step="0.1" inputmode="decimal" placeholder="—" /></div><div><label for="weight">Weight (pounds)</label><input id="weight" type="number" min="0" max="2000" step="0.01" inputmode="decimal" placeholder="—" /></div></div><label for="lure">Bait / lure</label><input id="lure" type="text" maxlength="120" placeholder="What worked?" /><label for="technique">Technique</label><input id="technique" maxlength="120" placeholder="e.g. Fly fishing, jigging, topwater"/><p class="helper">Your last saved lure and technique fill in for the next catch. Change or clear them anytime.</p><datalist id="known-waters"></datalist><label for="spot-name">Fishing spot name</label><input id="spot-name" list="known-waters" maxlength="100" placeholder="e.g. North cove"/><label><input id="favorite-spot" type="checkbox" style="width:auto"/> Favorite fishing spot</label><label for="notes">Notes</label><textarea id="notes" rows="3" maxlength="1500" placeholder="Water conditions, technique, or a good story..."></textarea></details>
       <div class="form-actions"><button id="save-another" class="button secondary" type="button">Save &amp; log another</button><button id="save-btn" class="button primary save" type="button">Save catch</button><button id="cancel-edit" class="button ghost" type="button" hidden>Cancel editing</button></div>
     </section>
     <section id="screen-gallery" class="screen" aria-labelledby="gallery-heading" hidden>
@@ -169,6 +176,20 @@
     </div>
     <button id="spot-phone" class="button ghost" type="button">Use phone GPS</button>
     <p class="helper">Enter both coordinates to show a fishing spot on the map.</p>
+    <details class="form-section" id="gauge-settings">
+      <summary>USGS water conditions <small>Station and preferred flow</small></summary>
+      <p class="helper">Search sends an approximate area around your fishing or trailhead coordinates to USGS. Check the river name and station page before choosing. Nearby stations may be inactive or on another stream.</p>
+      <button type="button" class="button secondary" id="find-gauge">Find nearby gauges</button>
+      <div id="gauge-results" aria-live="polite"></div>
+      <label for="gauge-id">USGS station number or link</label>
+      <input id="gauge-id" placeholder="01646500" maxlength="2048" autocomplete="off"/>
+      <p class="helper">Leave blank to use a recognized USGS link from Trip plan.</p>
+      <label for="gauge-role">Station relationship</label>
+      <select id="gauge-role"><option value="unknown">Unconfirmed</option><option value="direct">Same reach</option><option value="proxy">Proxy · nearby water</option></select>
+      <div class="two-col"><div><label for="flow-min">Min flow (cfs)</label><input id="flow-min" type="number" min="0" step="any"/></div>
+      <div><label for="flow-max">Max flow (cfs)</label><input id="flow-max" type="number" min="0" step="any"/></div></div>
+      <p class="helper">Optional. Use the selected gauge’s own range. For new catches matching this spot by name, the app requests readings by station and catch time only.</p>
+    </details>
     <details id="spot-plan" class="form-section">
       <summary>Trip plan <small>Trailhead, hike distance, gauge and regulations</small></summary>
       <label for="spot-trailhead">Trailhead or parking name</label><input id="spot-trailhead" maxlength="100"/>

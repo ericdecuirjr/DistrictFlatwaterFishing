@@ -40,6 +40,8 @@ try {
  await fill('#spot-trailhead-lon','-77.8');await fill('#spot-hike','2.5');
  await fill('#spot-gauge-url','https://waterdata.usgs.gov/example');
  await fill('#spot-regulations-url','https://dwr.virginia.gov/fishing/regulations/');
+ await fill('#gauge-id','USGS-01646500');
+ await fill('#gauge-role','proxy');await fill('#flow-min','90');await fill('#flow-max','150');
  await fill('#spot-target','both');await fill('#spot-status','fished');await click('#spot-save');
  await wait("document.querySelector('#saved-spots-list').textContent.includes('Fished')");
  await send('Page.reload');await wait('window.__DF_CATCH_APP_BOOT?.initialized');await wait("!document.querySelector('#df-launch-splash')");await click('#tab-more');await click('#screen-more [data-tab=spots]');await wait("document.querySelector('#saved-spots-list').textContent.includes('Carry kayak')");
@@ -54,6 +56,23 @@ try {
    links['Fishing regulations']==='https://dwr.virginia.gov/fishing/regulations/';
  })()`),'Trip plan details and separate fishing and trailhead coordinates survive reload');
  assert(await evaluate("(async()=> (await window.DistrictFlatwaterSpots.getAll()).some(s=>s.targetSpecies==='both'))()"),'Target species survives reopen');
+ await click('#tab-home');
+ await wait("document.querySelector('#water-detail').textContent.includes('01646500 · Proxy gauge')");
+ await evaluate(`(() => {
+  const original=window.fetch;
+  window.fetch=(url,...args)=>{
+   if(!String(url).startsWith('https://api.waterdata.usgs.gov/'))return original(url,...args);
+   const query=new URL(url).searchParams;
+   const time=Date.parse(query.get('datetime').split('/')[1]);
+   const features=[24,3,0].map(h=>({properties:{monitoring_location_id:query.get('monitoring_location_id'),
+    parameter_code:'00060',unit_of_measure:'ft3/s',time:new Date(time-h*3600000).toISOString(),value:String(120-h)}}));
+   return Promise.resolve(new Response(JSON.stringify({features})));
+  };
+  return true;
+ })()`);
+ await click('#water-detail button');
+ await wait("document.querySelector('#water-detail .preferred') && document.querySelector('#water-detail svg')");
+ assert(await evaluate("document.querySelector('#water-detail').textContent.includes('24h change · +24 cfs')"),'Gauge change and preferred flow after reload');
  console.log('Saved spot editing and trip planning persistence passed');
  // Seed an older database before upgrade, then reload the app.
  await evaluate(`new Promise((resolve,reject)=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,tx=d.transaction('catches','readwrite');tx.objectStore('catches').put({id:'legacy',species:'Bluegill',capturedAt:new Date().toISOString(),photo:new Blob(['old'],{type:'image/png'}),notes:'preserve me'});tx.oncomplete=()=>{d.close();resolve()};tx.onerror=reject;};})`);
