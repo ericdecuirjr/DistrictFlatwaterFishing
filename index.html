@@ -75,7 +75,7 @@
             <div><label for="trip-target">Target species</label><input id="trip-target" maxlength="80" placeholder="e.g. Trout"/></div>
             <div><label for="trip-first">Starting lure or fly</label><input id="trip-first" maxlength="120" placeholder="Optional"/></div>
           </div>
-          <p class="helper">A linked spot uses rounded coordinates for Open-Meteo and its station number for USGS. Readings update every 30 minutes while open. No route recording.</p>
+          <p class="helper">A linked spot uses rounded coordinates for Open-Meteo and its station number for USGS. Readings update every 30 minutes while open. Route recording is off by default.</p>
           <button id="start-trip" class="button primary" type="button">Start fishing</button>
         </div>
         <div id="trip-live" hidden>
@@ -92,6 +92,19 @@
             <button id="trip-mark" type="button" class="button secondary">Mark location</button>
             <button id="end-trip" class="button secondary" type="button">End trip</button>
           </div>
+          <section id="route-controls" hidden aria-label="GPS route">
+            <div class="eyebrow">GPS ROUTE</div>
+            <strong id="route-state" role="status">Recording off</strong>
+            <div id="route-distance"></div>
+            <label for="route-mode">GPS sampling</label>
+            <select id="route-mode">
+              <option value="standard">Standard · 5 seconds / 5 m</option>
+              <option value="saver">Battery saver · 30 seconds / 15 m</option>
+            </select>
+            <p class="helper">Records precise GPS on this device, including with the screen locked. Stop here or from the notification. Pausing a trip or dismissing the app stops recording. Restart manually to add a segment.</p>
+            <button class="button primary" type="button" id="route-toggle">Record route</button>
+            <button class="button secondary" type="button" id="route-preview" hidden>View route</button>
+          </section>
           <label for="trip-next">Change lure or fly</label>
           <div class="trip-switch"><input id="trip-next" maxlength="120" placeholder="Lure, fly or bait"/><button type="button" class="button primary" id="trip-change">Switch</button></div>
           <details><summary>Trip notes and rating</summary>
@@ -184,7 +197,7 @@
     <section id="screen-settings" class="screen" aria-labelledby="settings-heading" hidden>
       <div class="section-title"><div><div class="eyebrow">PREFERENCES</div><h2 id="settings-heading">Settings & backup</h2></div><button class="button secondary compact" type="button" data-tab="more">← More</button></div>
       <div class="panel"><h3>Gemini fish identification</h3><p>AI identification requires a secure companion service. Set its HTTPS URL below after deployment. Do not enter an API key here.</p><label for="proxy-url">Gemini service URL</label><input id="proxy-url" type="url" placeholder="https://your-worker.workers.dev" inputmode="url" /><button id="save-proxy" class="button secondary" type="button">Save service URL</button><p class="helper">The Gemini API key belongs in a server-side secret, never in app files or GitHub Pages.</p></div>
-      <div class="panel"><h3>Your catch data</h3><p>Your pictures and catch details are saved locally on this browser/app installation. Export backups regularly, especially before changing phones or installing a separate Android APK.</p><p id="backup-status" role="status"></p><button id="protect-storage" type="button" class="button secondary">Request persistent storage</button><div class="stack"><button id="export-btn" class="button secondary" type="button">↓ Export catch backup (JSON)</button><button id="import-btn" class="button ghost" type="button">↑ Import catch backup (JSON)</button></div><input id="import-file" type="file" accept="application/json,.json" hidden/><p class="helper">Import checks the full file, previews the catch count, and adds new catches in one transaction. Existing matching IDs are kept. Backups include saved spots, trips, private GPS locations and photos; store them securely.</p></div>
+      <div class="panel"><h3>Your catch data</h3><p>Backups include your photos, catches, trips, precise GPS routes and saved spots. Keep exported files private. Export backups regularly, especially before changing phones or installing a separate Android APK.</p><p id="backup-status" role="status"></p><button id="protect-storage" type="button" class="button secondary">Request persistent storage</button><div class="stack"><button id="export-btn" class="button secondary" type="button">↓ Export catch backup (JSON)</button><button id="import-btn" class="button ghost" type="button">↑ Import catch backup (JSON)</button></div><input id="import-file" type="file" accept="application/json,.json" hidden/><p class="helper">Import checks the full file, previews the catch count, and adds new catches in one transaction. Existing matching IDs are kept. Backups include saved spots, trips, private GPS locations and photos; store them securely.</p></div>
       <div class="panel"><h3>How weather is recorded</h3><p>Temperature, local surface pressure and conditions come from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> forecasts/models. These values are estimates for the logged location and time, not direct ambient sensor readings. If you're offline, the catch saves without them.</p></div>
       <div class="panel"><h3>About District Flatwater</h3><p>Private, offline-first catch log. Version <span id="version">1.0.0</span>.</p></div>
     </section>
@@ -268,6 +281,15 @@
     </section>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <dialog id="route-dialog" aria-labelledby="route-title">
+    <h2 id="route-title"></h2>
+    <p id="route-summary"></p>
+    <div id="route-plot"></div>
+    <p class="helper">North up · Green start · Red finish · Blue catch · Gold pin. Gaps over three minutes start a new segment.</p>
+    <button type="button" id="route-map-button" class="button secondary">Load OpenStreetMap tiles</button>
+    <p class="helper">The preview works offline. Loading tiles requests the displayed area from OpenStreetMap.</p>
+    <button type="button" class="button primary" id="route-close">Close</button>
+  </dialog>
   <dialog id="catch-dialog" class="catch-dialog"><div id="dialog-content"></div><form method="dialog"><button class="button secondary" type="submit">Close</button></form></dialog>
   <footer>District Flatwater <span>•</span> Made for days on the water.</footer>
   <nav id="app-bottom-nav" class="bottom-nav" aria-label="Main navigation">

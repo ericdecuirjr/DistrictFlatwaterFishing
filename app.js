@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'3.18.0'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'3.18.1'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '3.18.0';
+const VERSION = '3.18.1';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -123,7 +123,41 @@ function tripStats(t,rows,now=Date.now()){
 function tripClock(ms){
  return [Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
+// Route points are archived with their trip, never with general catch GPS.
+function validFix(p){
+ return p&&typeof p.segment==='string'&&p.segment.length>0&&p.segment.length<=64&&
+  Number.isSafeInteger(p.seq)&&p.seq>0&&Number.isSafeInteger(p.at)&&p.at>0&&p.at<8640000000000000&&
+  Number.isFinite(p.latitude)&&validSpotCoordinates(p.latitude,p.longitude)&&
+  Number.isFinite(p.accuracy)&&p.accuracy>=0&&p.accuracy<=35;
+}
+function appendFixes(t,batch){
+ const points=t.route??=[];
+ let prev=points.at(-1);
+ const latest=new Map();
+ for(const p of points)latest.set(p.segment,p.seq);
+ for(const p of batch){
+  if(!validFix(p)||p.seq<=(latest.get(p.segment)||0))continue;
+  if(prev&&prev.segment===p.segment){
+   const seconds=(p.at-prev.at)/1000;
+   const metres=milesBetween(prev.latitude,prev.longitude,p.latitude,p.longitude)*1609.344;
+   if(seconds<=0||metres<Math.max(4,(p.accuracy+prev.accuracy)/2))continue;
+   if(seconds<=180&&metres/seconds>20)continue;
+  }
+  points.push(p);prev=p;latest.set(p.segment,p.seq);
+ }
+}
+function routeStats(points=[]){
+ const legs=[];
+ let miles=0,prev;
+ for(const p of points){
+  if(!prev||p.segment!==prev.segment||p.at<=prev.at||p.at-prev.at>180000)legs.push([]);
+  else miles+=milesBetween(prev.latitude,prev.longitude,p.latitude,p.longitude);
+  legs.at(-1).push(p);prev=p;
+ }
+ return {legs,miles};
+}
 function validateFishingTrip(t){
+ if(t.route!==undefined&&(!Array.isArray(t.route)||!t.route.every(validFix)))throw Error('Invalid GPS route');
  const invalid=()=>{throw Error('Invalid fishing trip details');};
  const time=n=>Number.isFinite(n)&&Math.abs(n)<8640000000000000;
  if(t.events!==undefined){
@@ -595,11 +629,15 @@ function removeTrip(id){return new Promise((resolve,reject)=>{
  tx.objectStore(TRIPS).delete(id);
 });}
 async function deleteTrip(trip,button){
- if(!confirm(`Delete trip “${trip.name}”? All catches, photos, GPS and weather will stay in your catch log. This removes only the trip and its catch links.`))return;
+ if(routeBusy||tripBusy)return;
+ if(!confirm(`Delete trip “${trip.name}” and its route? Trip notes and route pins will also be removed. Catches, photos, catch coordinates and weather will stay in your log.`))return;
  button.disabled=true;
- try{await removeTrip(trip.id);await renderTrips();await refreshStats();notify('Trip deleted. All catches and photos kept.');}
+ tripBusy=true;
+ try{
+  if(!trip.endedAt)await flushRoute(trip,true);
+  await removeTrip(trip.id);await renderTrips();await refreshStats();notify('Trip deleted. All catches and photos kept.');}
  catch(e){notify('Could not delete trip: '+e.message,true);}
- finally{button.disabled=false;}
+ finally{button.disabled=false;tripBusy=false;}
 }
 let activeTrip=null;
 // Read the latest trip inside the write transaction. Delayed network and GPS
@@ -704,6 +742,10 @@ function tripReport(card,t,rows,stats){
   table.append(tr);
  }
  details.append(table);
+ if(t.route?.length){
+  const distance=routeStats(t.route).miles.toFixed(2);
+  details.append(waterButton('View route · '+distance+' mi',()=>showRoute(t,rows)));
+ }
  if(t.siteId||t.snapshots?.length){
   const conditions=node('details','trip-conditions');conditions.dataset.trip=t.id;
   fillConditions(conditions,t);details.append(conditions);
@@ -729,9 +771,11 @@ function saveTripNotes(t){
 }
 async function tripAction(kind){
  if(!activeTrip||tripBusy)return;
+ if(routeBusy){notify('Wait for the GPS request to finish.');return;}
  const id=activeTrip.id;
  tripBusy=true;
  try{
+  if(kind==='end'||kind==='pause')await flushRoute(activeTrip,true);
   const next=$('trip-next').value.trim();
   if(kind==='switch'&&!next){$('trip-next').focus();return;}
   const saved=await changeTrip(id,t=>{
@@ -774,7 +818,157 @@ async function markTrip(){
  }catch{notify('Could not mark location. Check GPS permission.',true);}
  finally{b.disabled=false;}
 }
+let routeQueue=Promise.resolve(),routeBusy=false,recording='',routeMap=null;
+function serializeRoute(fn){
+ const result=routeQueue.then(fn);
+ routeQueue=result.catch(()=>{});
+ return result;
+}
+function routeStatus(t,result){
+ if(activeTrip?.id!==t.id)return;
+ const on=recording===t.id,last=t.route?.at(-1);
+ $('route-toggle').textContent=on?'Stop recording':'Record route';
+ $('route-toggle').disabled=routeBusy||(!on&&currentRig(t).paused);
+ $('route-mode').disabled=on||routeBusy;
+ if(on)$('route-mode').value=result.saver?'saver':'standard';
+ $('route-preview').hidden=!last;
+ $('route-state').textContent=on?(last?'Recording':'Recording · Waiting for GPS'):
+  (result.problem||'Recording off');
+ $('route-distance').textContent=last?routeStats(t.route).miles.toFixed(2)+' mi · '+t.route.length+' fixes · Last '+new Date(last.at).toLocaleTimeString():'';
+}
+async function drainRoute(t,stop=false){
+ const api=nativeBridge()?.routes;
+ if(!api||!t)return;
+ const trip=t.id;
+ if(stop)await api.finish({trip});
+ let state;
+ do{
+  state=await api.readFixes({trip});
+  recording=state.active;
+  const points=state.points;
+  if(!points.length)break;
+  const saved=await changeTrip(trip,row=>{appendFixes(row,points);});
+  if(!saved)throw Error('Trip no longer available');
+  t.route=saved.route;
+  if(activeTrip?.id===trip)activeTrip.route=saved.route;
+  // A crash between commit and acknowledgement safely replays the same sequence.
+  await api.acknowledge({trip,upto:String(points.at(-1).seq)});
+ }while(state.points.length===1000);
+ routeStatus(t,state);
+}
+function flushRoute(t=activeTrip,stop=false){
+ return serializeRoute(()=>drainRoute(t,stop));
+}
+function routeError(e){
+ $('route-state').textContent=e?.message||'Unable to sync GPS. Use the notification to stop recording.';
+ notify($('route-state').textContent,true);
+}
+async function toggleRoute(){
+ const t=activeTrip,api=nativeBridge()?.routes;
+ if(!api||!t||tripBusy||routeBusy)return;
+ routeBusy=true;
+ $('route-toggle').disabled=true;
+ try{
+  await serializeRoute(async()=>{
+   const wasRecording=recording===t.id;
+   await drainRoute(t);
+   if(recording===t.id)await drainRoute(t,true);
+   else if(!wasRecording&&activeTrip?.id===t.id&&!currentRig(activeTrip).paused){
+    await api.begin({trip:t.id,saver:$('route-mode').value==='saver'});
+    await drainRoute(t);
+   }
+  });
+ }catch(e){routeError(e);}
+ finally{
+  routeBusy=false;
+  $('route-mode').disabled=recording===t.id;
+  $('route-toggle').disabled=!!activeTrip&&currentRig(activeTrip).paused&&recording!==t.id;
+ }
+}
+function wireRoutes(){
+ const api=nativeBridge()?.routes;
+ $('route-controls').hidden=!api;
+ $('route-close').onclick=()=>$('route-dialog').close();
+ $('route-dialog').onclose=()=>{routeMap?.remove();routeMap=null;};
+ if(!api)return;
+ window.flushFishingRoute=()=>flushRoute();
+ $('route-toggle').onclick=toggleRoute;
+ $('route-preview').onclick=async()=>{
+  const t=activeTrip;
+  if(!t)return;
+  try{
+   await flushRoute(t);
+   showRoute(t,(await getAll()).filter(c=>c.tripId===t.id));
+  }catch(e){routeError(e);}
+ };
+ const sync=()=>{
+  if(activeTrip&&!routeBusy&&!tripBusy&&!document.hidden)flushRoute().catch(routeError);
+ };
+ document.addEventListener('visibilitychange',sync);
+ setInterval(sync,15000);
+ sync();
+}
+function showRoute(t,catches){
+ const dialog=$('route-dialog'),box=$('route-plot'),points=t.route||[];
+ if(!points.length)return;
+ const {legs,miles}=routeStats(points);
+ const pins=catches.filter(p=>Number.isFinite(p.latitude)&&validSpotCoordinates(p.latitude,p.longitude));
+ $('route-title').textContent=t.name;
+ $('route-summary').textContent=miles.toFixed(2)+' mi estimated · '+legs.length+' segments · '+pins.length+' geotagged catches';
+ box.replaceChildren();
+ const first=points[0],last=points.at(-1);
+ const markers=[[first,'Start','#215943'],[last,'Finish','#b44228'],...pins.map(p=>[p,p.species,'#1169bb']),...(t.marks||[]).map(p=>[p,'Marked spot','#a56b0e'])];
+ const all=[...points,...markers.map(m=>m[0])];
+ const latScale=Math.max(.01,Math.cos(first.latitude*Math.PI/180));
+ const xy=p=>[((p.longitude-first.longitude+540)%360-180)*latScale,first.latitude-p.latitude];
+ let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+ for(const p of all){
+  const [x,y]=xy(p);x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+ }
+ const scale=Math.min(316/Math.max(.0001,x1-x0),236/Math.max(.0001,y1-y0));
+ const pos=p=>{const [x,y]=xy(p);return [180+(x-(x0+x1)/2)*scale,140+(y-(y0+y1)/2)*scale];};
+ function svg(tag,attrs){
+  const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);
+  return e;
+ }
+ const plot=svg('svg',{viewBox:'0 0 360 280',role:'img','aria-label':'Route, north up, with catch and marked locations'});
+ for(const leg of legs){
+  plot.append(svg('polyline',{points:leg.map(p=>pos(p).join(',')).join(' '),fill:'none',stroke:'#167572','stroke-width':3,'stroke-linejoin':'round'}));
+  if(leg.length===1){const [cx,cy]=pos(leg[0]);plot.append(svg('circle',{cx,cy,r:3,fill:'#167572'}));}
+ }
+ for(const [p,label,fill] of markers){
+  const [cx,cy]=pos(p),dot=svg('circle',{cx,cy,r:6,fill,stroke:'white','stroke-width':2});
+  const title=svg('title',{});title.textContent=label;dot.append(title);plot.append(dot);
+ }
+ box.append(plot);
+ const mapButton=$('route-map-button');
+ mapButton.hidden=!nativeBridge();mapButton.disabled=false;
+ mapButton.onclick=async()=>{
+  mapButton.disabled=true;
+  try{
+   if(!window.L){
+    const css=node('link');css.rel='stylesheet';css.href='./vendor/leaflet.css';document.head.append(css);
+    await new Promise((ok,fail)=>{
+     const script=node('script');script.onload=ok;script.onerror=fail;script.src='./vendor/leaflet.js';document.head.append(script);
+    });
+   }
+   if(!dialog.open||!plot.isConnected)return;
+   const coords=p=>[p.latitude,p.longitude];
+   box.replaceChildren();
+   routeMap=window.L.map(box).fitBounds(all.map(coords),{padding:[22,22],maxZoom:17});
+   window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(routeMap);
+   for(const leg of legs)window.L.polyline(leg.map(coords),{color:'#096c65',weight:5}).addTo(routeMap);
+   for(const [p,label,color] of markers)window.L.circleMarker(coords(p),{color,fillOpacity:1,radius:7}).bindPopup(node('span',null,label)).addTo(routeMap);
+   mapButton.hidden=true;
+  }catch{
+   routeMap?.remove();routeMap=null;box.replaceChildren(plot);mapButton.disabled=false;
+  }
+ };
+ dialog.showModal();
+}
 function wireFishing(){
+ wireRoutes();
  $('home-trip').onclick=()=>{
   const site=$('home-water').value;
   tab('log');fishingView(true);
@@ -818,6 +1012,13 @@ async function renderTrips(openId=null){
  $('trip-status').textContent=activeTrip?(paused?'Paused · ':'Fishing · ')+activeTrip.name+(paused?' · New catches stay separate.':' · New catches join this trip.'):'No active trip. Catches can also be logged on their own.';
  if(draftTripId!==(activeTrip?.id||null)){
   draftTripId=activeTrip?.id||null;
+  if(activeTrip&&nativeBridge()?.routes){
+   $('route-state').textContent='Recording off';
+   $('route-distance').textContent='';
+   $('route-preview').hidden=true;
+   $('route-mode').value='standard';
+   flushRoute(activeTrip).catch(routeError);
+  }
   $('trip-notes').value=activeTrip?.notes||'';
   $('trip-rating').value=activeTrip?.rating||'';
   $('trip-next').value='';
@@ -825,6 +1026,10 @@ async function renderTrips(openId=null){
  }
  tripCount=activeTrip?catches.filter(c=>c.tripId===activeTrip.id).length:0;
  updateClock();
+ if(activeTrip&&nativeBridge()?.routes){
+  $('route-toggle').disabled=routeBusy||!!paused;
+  if(!recording&&paused)$('route-state').textContent='Paused · Restart recording after resuming.';
+ }
  for(const url of tripPhotos)URL.revokeObjectURL(url);
  tripPhotos=[];
  const host=$('trip-history');host.replaceChildren();
@@ -1373,7 +1578,7 @@ async function importBackup(file){
   await new Promise((resolve,reject)=>{
    const tx=db.transaction([STORE,TRIPS,SPOTS],'readwrite'),store=tx.objectStore(STORE);
    const spotStore=tx.objectStore(SPOTS);for(const spot of spots){const r=spotStore.get(spot.id);r.onsuccess=()=>{if(!r.result)spotStore.add(spot);};}
-   const tripStore=tx.objectStore(TRIPS);for(const trip of trips){const req=tripStore.get(trip.id);req.onsuccess=()=>{if(!req.result)tripStore.add({id:trip.id,name:trip.name,startedAt:trip.startedAt,endedAt:trip.endedAt||new Date().toISOString(),context:null});};}
+   const tripStore=tx.objectStore(TRIPS);for(const trip of trips){const req=tripStore.get(trip.id);req.onsuccess=()=>{if(!req.result)tripStore.add({...trip,endedAt:trip.endedAt||(Number.isFinite(Date.parse(data.exportedAt))?data.exportedAt:new Date().toISOString()),context:null});};}
    tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||Error('Restore rolled back'));tx.onerror=()=>{};
    for(const record of rows){const req=store.get(record.id);req.onsuccess=()=>{if(!req.result){store.add(record);count++;}};}
   });

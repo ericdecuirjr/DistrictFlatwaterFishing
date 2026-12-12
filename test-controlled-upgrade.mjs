@@ -53,3 +53,23 @@ await restoreSpots([{...plannedSpot,id:'unsafe',plan:{...plannedSpot.plan,gaugeU
 assert.equal((await getSpots()).length,2,'Unsafe imported links reject the entire restore');
 assert.ok(!(await getAll()).some(c=>c.id==='unsafe-catch'));
 console.log('Validation, cancellation, conflicts, repeat restore, atomic rollback, legacy spots and trip plans passed');
+
+
+const tracked={id:'route-trip',name:'Morning',startedAt:'2026-07-02T12:00:00Z',endedAt:null,
+ notes:'Wind dropped',rating:'4',events:[{at:Date.parse('2026-07-02T12:00:00Z'),lure:'Jig',paused:false}],
+ route:[{seq:1,segment:'a',at:Date.parse('2026-07-02T12:01:00Z'),latitude:39,longitude:-77,accuracy:7}]};
+const routeBackup=trip=>context.importBackup({size:100,text:async()=>JSON.stringify({
+ application:'district-flatwater-fishing',formatVersion:1,catches:[],trips:[trip],exportedAt:'2026-07-02T13:00:00Z'
+})});
+const readTrip=id=>new Promise(resolve=>{
+ const q=db.transaction('trips').objectStore('trips').get(id);
+ q.onsuccess=()=>resolve(q.result);
+});
+await routeBackup(tracked);
+const restoredRoute=await readTrip(tracked.id);
+assert.deepEqual(restoredRoute.route,tracked.route);
+assert.equal(restoredRoute.notes,tracked.notes);
+assert.equal(restoredRoute.endedAt,'2026-07-02T13:00:00Z');
+await routeBackup({...tracked,id:'bad-route',route:[{...tracked.route[0],latitude:100}]});
+assert.equal(await readTrip('bad-route'),undefined);
+console.log('Trip route and notes restored without reactivating GPS, invalid route rejected');

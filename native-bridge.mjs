@@ -26,6 +26,7 @@ if(Capacitor.isNativePlatform()){
         return file;
       };
   window.DistrictFlatwaterNative={
+    routes:registerPlugin('FishingRoute'),
     isNative:true,
     // Uses the system picker with an explicit request to share photo GPS.
     // Android may still redact it if the user declines or the device lacks support.
@@ -99,13 +100,19 @@ if(Capacitor.isNativePlatform()){
     btn.addEventListener('click',async event=>{
       event.stopImmediatePropagation();btn.disabled=true;
       try{
-        const catches=await new Promise((resolve,reject)=>{
+        await window.flushFishingRoute?.();
+        const [catches,trips,spots]=await new Promise((resolve,reject)=>{
           const r=indexedDB.open('district-flatwater-catches-v1');
           r.onerror=()=>reject(r.error);
           r.onsuccess=()=>{
-            const db=r.result,tx=db.transaction('catches','readonly'),q=tx.objectStore('catches').getAll();
-            q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
-            tx.oncomplete=()=>db.close();
+            const db=r.result;
+            try{
+              const stores=['catches','trips','spots'];
+              const tx=db.transaction(stores,'readonly');
+              const queries=stores.map(name=>tx.objectStore(name).getAll());
+              tx.oncomplete=()=>{db.close();resolve(queries.map(q=>q.result));};
+              tx.onabort=()=>{db.close();reject(tx.error);};
+            }catch(e){db.close();reject(e);}
           };
         });
         const base64=blob=>new Promise((resolve,reject)=>{
@@ -120,7 +127,7 @@ if(Capacitor.isNativePlatform()){
           if(!(photo instanceof Blob))throw Error('Catch photo missing from local backup');
           rows.push({...details,photoDataUrl:'data:'+(photo.type||'image/jpeg')+';base64,'+await base64(photo)});
         }
-        const archive={application:'district-flatwater-fishing',formatVersion:1,exportedAt:new Date().toISOString(),catches:rows};
+        const archive={application:'district-flatwater-fishing',formatVersion:1,exportedAt:new Date().toISOString(),catches:rows,trips,spots};
         const file='district-flatwater-backup-'+new Date().toISOString().slice(0,10)+'.json';
         const data=await base64(new Blob([JSON.stringify(archive)],{type:'application/json'}));
         const saved=await Filesystem.writeFile({path:file,data,directory:Directory.Cache,recursive:true});
