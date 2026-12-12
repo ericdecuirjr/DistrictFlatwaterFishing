@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.1.0'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.1.1'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '4.1.0';
+const VERSION = '4.1.1';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -433,24 +433,38 @@ function waterChart(host,s,initial){
  }
  metric.onchange=period.onchange=draw;draw();
 }
+// In-memory diagnostics only: never record coordinates, station IDs or catch data.
+function conditionStatus(service,state){
+ const boot=window.__DF_CATCH_APP_BOOT;
+ (boot.conditions??={})[service]={state,at:new Date().toISOString()};
+}
 function waterPanel(s,spots){
  const detail=$('water-detail'),compare=$('water-compare'),linked=spots.filter(station);
  detail.replaceChildren();compare.replaceChildren();
  $('water-title').textContent=s?.name||'On the water';
  if(!station(s)){
+  conditionStatus('water','No linked station');
   detail.append(node('p',null,'Choose a USGS station in Saved spots to check flow, water temperature and gauge height.'));
   detail.append(waterButton('Saved spots',()=>tab('spots')));
  }else{
   appendSpotLink(detail,stationLabel(s),stationUrl(station(s)));
   const body=node('div');
-  async function loadWater(){
+  let attempt=0,retryTimer;
+  async function loadWater(retry=false){
+   clearTimeout(retryTimer);
+   const generation=++attempt;
    load.disabled=true;body.textContent='Checking USGS…';
+   $('flow-val').textContent='—';
+   conditionStatus('water','Checking');
    try{
+    if(navigator.onLine===false)throw Error('Offline');
     const data=await series(station(s),1.125);
-    if(!body.isConnected)return;
+    if(!body.isConnected||generation!==attempt)return;
     body.replaceChildren();waterSummary(body,s,data);
     const flow=data['00060'].at(-1);
-    $('flow-val').textContent=flow&&Date.now()-flow.t<=2*hourMs?waterNum(flow.v)+' cfs':'—';
+    const fresh=flow&&flow.t<=Date.now()&&Date.now()-flow.t<=2*hourMs;
+    $('flow-val').textContent=fresh?waterNum(flow.v)+' cfs':'—';
+    conditionStatus('water',fresh?'Current reading':flow?'Stale reading':'No flow reading');
     if(flow){
      const normal=node('p',null,'Checking seasonal flow…');
      body.append(normal);
@@ -458,10 +472,17 @@ function waterPanel(s,spots){
     }
     waterChart(body,s,data);
     load.textContent='Check again';
-   }catch{body.textContent='USGS unavailable. Check your connection or station number and retry.';}
-   finally{load.disabled=false;}
+   }catch(e){
+    if(!body.isConnected||generation!==attempt)return;
+    const offline=navigator.onLine===false;
+    conditionStatus('water',offline?'Offline':'Unavailable');
+    body.textContent=offline?'Offline. Water readings will retry when connected.':'USGS unavailable. Check your connection or station number and retry.';
+    if(!retry&&!offline&&(!/^USGS 4\d\d$/.test(e.message)||e.message==='USGS 429')){
+     retryTimer=setTimeout(()=>{if(body.isConnected&&generation===attempt&&!document.hidden&&!$('screen-home').hidden&&navigator.onLine!==false)loadWater(true);},10000);
+    }
+   }finally{if(generation===attempt)load.disabled=false;}
   }
-  const load=waterButton('Check water',loadWater);
+  const load=waterButton('Check water',()=>loadWater());
   detail.append(load,body,node('small',null,'USGS observations are reused for up to five minutes.'));
   loadWater();
  }
@@ -1428,8 +1449,16 @@ if(batch){batch.saved++;batch.items[batch.index]=null;batch.index++;await loadBa
 notify(editingId?'Catch updated.':'Catch saved to this device.');resetForm();await refreshStats();await renderTrips();if(logAnother){window.scrollTo(0,0);}else tab('gallery');}catch(e){notify('Saving failed: '+(e?.message||String(e))+'. Check device storage and try a smaller photo.',true);}finally{$('save-btn').disabled=false;$('save-another').disabled=false;renderBatch();}}
 async function refreshStats(){const data=await getAll();$('total-catches').textContent=String(data.length);$('total-species').textContent=String(new Set(data.map(x=>String(x.species||'').trim().toLowerCase()).filter(Boolean)).size);data.sort((a,b)=>Date.parse(b.capturedAt)-Date.parse(a.capturedAt));$('latest-date').textContent=data.length?shortDate(data[0].capturedAt):'—';}
 let homeUrls=[];
-let forecastRequest;
+let forecastRequest,forecastRetry;
 let homeRevision=0;
+let conditionsRecoveryPending=false;
+function cancelForecast(){clearTimeout(forecastRetry);forecastRequest?.abort();forecastRequest=null;}
+function recoverHomeConditions(){
+ conditionsRecoveryPending=true;
+ if(document.hidden||$('screen-home').hidden)return;
+ conditionsRecoveryPending=false;
+ renderHome().catch(()=>conditionStatus('weather','Home refresh failed'));
+}
 function renderOutlook(spots,trips,catches){
  const target=$('home-target'),water=$('home-water'),pattern=$('home-pattern');
  const weather=$('home-weather'),check=$('home-fetch');
@@ -1454,7 +1483,8 @@ function renderOutlook(spots,trips,catches){
   water.disabled=!ranked.length;
   if(!ranked.length)water.add(new Option(spots.length?'No matching spots':'Fishing logbook',''));
   function select(){
-   forecastRequest?.abort();forecastRequest=null;
+   cancelForecast();
+   conditionStatus('weather','No forecast location');
    pattern.replaceChildren();weather.replaceChildren();
    check.hidden=$('home-source').hidden=true;
    const selected=ranked[water.selectedIndex];
@@ -1499,8 +1529,10 @@ function renderOutlook(spots,trips,catches){
  list(true);
 }
 
-async function loadOutlook(point,host,button){
+async function loadOutlook(point,host,button,retry=false){
+ cancelForecast();
  const request=forecastRequest=new AbortController();
+ conditionStatus('weather','Checking');
  const timer=setTimeout(()=>request.abort(),12000);
  button.disabled=true;
  $('window-pick').textContent=$('sky').textContent='';
@@ -1514,15 +1546,17 @@ async function loadOutlook(point,host,button){
   timezone:'auto',temperature_unit:'fahrenheit',wind_speed_unit:'mph',forecast_days:2,past_days:1
  });
  try{
+  if(navigator.onLine===false)throw Error('Offline');
   const response=await fetch('https://api.open-meteo.com/v1/forecast?'+params,{signal:request.signal});
-  if(!response.ok)throw Error();
+  if(!response.ok)throw Error('HTTP '+response.status);
   const {current:c,daily:d,hourly:h}=await response.json();
-  if(request.signal.aborted)return;
+  if(forecastRequest!==request)return;
+  if(request.signal.aborted)throw Error('Timeout');
   if(!Number.isFinite(c?.temperature_2m)||!c.time)throw Error();
   const day=c.time.slice(0,10),i=d?.time?.indexOf(day)??-1;
   const hour=h?.time?.indexOf(c.time.slice(0,13)+':00')??-1;
   const delta=c.pressure_msl-h?.pressure_msl?.[hour-3];
-  const trend=hour>=3&&Number.isFinite(h?.pressure_msl?.[hour-3])?
+  const trend=hour>=3&&Number.isFinite(c.pressure_msl)&&Number.isFinite(h?.pressure_msl?.[hour-3])?
    (Math.abs(delta)<1?'Steady':delta>0?'Rising':'Falling')+' over 3h':'';
   const grid=node('div','forecast-grid');
   function metric(label,value){
@@ -1557,8 +1591,18 @@ async function loadOutlook(point,host,button){
   }else host.append(node('p',null,'No light-wind, lower-rain daylight hour found through tomorrow.'));
   host.append(node('small',null,'Forecast for '+c.time.replace('T',' · ')));
   button.textContent='Refresh forecast';
- }catch{
-  if(forecastRequest===request)host.replaceChildren(node('p',null,'Forecast unavailable. Check your connection and try again.'));
+  conditionStatus('weather',Number.isFinite(c.wind_speed_10m)&&Number.isFinite(c.pressure_msl)?'Available':'Partial response');
+ }catch(e){
+  if(forecastRequest===request){
+   const offline=navigator.onLine===false;
+   $('window-pick').textContent=$('sky').textContent='';
+   $('pressure-val').textContent=$('wind-val').textContent='—';
+   conditionStatus('weather',offline?'Offline':request.signal.aborted?'Timed out':'Unavailable');
+   host.replaceChildren(node('p',null,offline?'Offline. Forecast will retry when connected.':'Forecast unavailable. Check your connection and try again.'));
+   if(!retry&&!offline&&(!/^HTTP 4\d\d$/.test(e.message)||e.message==='HTTP 429')){
+    forecastRetry=setTimeout(()=>{if(forecastRequest===request&&!document.hidden&&!$('screen-home').hidden&&navigator.onLine!==false)loadOutlook(point,host,button,true);},10000);
+   }
+  }
  }finally{
   clearTimeout(timer);
   if(forecastRequest===request)button.disabled=false;
@@ -1568,6 +1612,14 @@ async function loadOutlook(point,host,button){
 async function renderHome(){
  const host=$('home-recent');if(!host)return;
  const revision=++homeRevision;
+ conditionsRecoveryPending=false;
+ cancelForecast();
+ $('home-water').onchange=null;$('home-target').onchange=null;
+ $('home-fetch').onclick=null;$('home-fetch').disabled=true;
+ $('wind-button').disabled=$('flow-button').disabled=true;
+ for(const id of ['wind-val','pressure-val','flow-val'])$(id).textContent='—';
+ $('sky').textContent=$('window-pick').textContent='';
+ $('home-weather').replaceChildren();
  // Retire the old gauge buttons before yielding to IndexedDB. A fast tap
  // must never load readings into a panel that is about to be replaced.
  $('water-detail').textContent='Loading saved spots…';
@@ -1612,6 +1664,9 @@ function chipGroup(id,apply){
 }
 function wireRedesign(){
  const syncHeader=()=>document.body.classList.toggle('past-cover',window.scrollY>270);
+ window.addEventListener('online',recoverHomeConditions);
+ window.addEventListener('offline',recoverHomeConditions);
+ document.addEventListener('visibilitychange',()=>{if(conditionsRecoveryPending&&!document.hidden)recoverHomeConditions();});
  window.addEventListener('scroll',syncHeader,{passive:true});
  syncHeader();
  chipGroup('gallery-chips',value=>{
@@ -1633,7 +1688,7 @@ function wireRedesign(){
  $('wind-button').onclick=()=>{if(!$('home-fetch').disabled)$('home-fetch').click();};
  $('flow-button').onclick=()=>{
   const load=$('water-detail').querySelector('button');
-  if(load&&!load.disabled&&load.textContent==='Check water')load.click();
+  if(load&&!load.disabled)load.click();
   $('water-title').scrollIntoView({block:'center'});
  };
 }

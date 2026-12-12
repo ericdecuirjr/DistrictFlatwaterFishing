@@ -2,7 +2,6 @@
 (()=>{
   'use strict';
   const findings=[];
-  const timestamp=new Date().toISOString();
   function textResult(ok,label,detail=''){
     findings.push((ok?'PASS':'FAIL')+' — '+label+(detail?' — '+String(detail).slice(0,180):''));
   }
@@ -47,15 +46,29 @@
   }
   async function probeNetwork(){
     if(!navigator.onLine){textResult(false,'Internet access','Phone reports offline');return;}
-    const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),9000);
-    try{
-      const resp=await fetch('https://api.open-meteo.com/v1/forecast?latitude=0&longitude=0&current=temperature_2m',{signal:ctrl.signal,cache:'no-store'});
-      textResult(resp.ok,'Open-Meteo network response','HTTP '+resp.status);
-    }catch(e){textResult(false,'Open-Meteo network response',summarizeError(e));}
-    finally{clearTimeout(timeout);}
+    const params=new URLSearchParams({f:'json',limit:'1',monitoring_location_id:'USGS-01646500',parameter_code:'00060',
+      datetime:new Date(Date.now()-48*3600000).toISOString()+'/'+new Date().toISOString()});
+    const checks=[
+      ['Open-Meteo','https://api.open-meteo.com/v1/forecast?latitude=39&longitude=-77&current=temperature_2m,wind_speed_10m,pressure_msl',
+        data=>['temperature_2m','wind_speed_10m','pressure_msl'].every(k=>Number.isFinite(data.current?.[k]))],
+      ['USGS','https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items?'+params,
+        data=>Array.isArray(data.features)&&data.features.some(f=>f.properties?.monitoring_location_id==='USGS-01646500'&&String(f.properties?.value??'').trim()&&Number.isFinite(Number(f.properties.value)))]
+    ];
+    await Promise.all(checks.map(async ([name,url,valid])=>{
+      const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),12000);
+      try{
+        const resp=await fetch(url,{signal:ctrl.signal,cache:'no-store'});
+        if(!resp.ok){textResult(false,name+' live response','HTTP '+resp.status);return;}
+        const data=await resp.json();
+        const ok=valid(data);
+        textResult(ok,name+' live response',ok?'Valid test reading':'No valid test reading returned');
+      }catch(e){textResult(false,name+' live response',summarizeError(e));}
+      finally{clearTimeout(timeout);}
+    }));
   }
   async function diagnose(){
     findings.length=0;
+    const timestamp=new Date().toISOString();
     const run=getId('df-apk-run'),out=getId('df-apk-result');
     run.disabled=true;run.textContent='Running checks...';out.textContent='Checking Android connection, image APIs, and temporary storage.';
     try{
@@ -65,6 +78,7 @@
       textResult(!!native?.isNative,'Native photo/GPS bridge',native?.isNative?'ready':'not loaded');
       textResult(!!window.Capacitor?.isPluginAvailable?.('Camera'),'Native Camera plugin');
       textResult(!!window.Capacitor?.isPluginAvailable?.('Geolocation'),'Native Geolocation plugin');
+      textResult(!!window.Capacitor?.isPluginAvailable?.('FishingRoute'),'Native route recording plugin');
       textResult(typeof indexedDB!=='undefined','IndexedDB API');
       textResult(typeof Blob!=='undefined'&&typeof File!=='undefined','Photo file APIs');
       textResult(!!getId('photo-preview'),'Catch log user interface');
@@ -75,6 +89,8 @@
       textResult(typeof getId('version')?.textContent==='string','Main app version',getId('version')?.textContent||'not shown');
       if(typeof indexedDB!=='undefined')await probeDb();
       await probeNetwork();
+      for(const [service,result] of Object.entries(boot?.conditions||{}))
+        findings.push('INFO — Last '+service+' check — '+result.state+' · '+result.at);
       if(errors.length)textResult(false,'Browser JavaScript errors',errors.slice(-3).join(' | '));
       else textResult(true,'Browser JavaScript errors','none observed this session');
     }catch(e){textResult(false,'Diagnostics script',summarizeError(e));}
@@ -92,7 +108,7 @@
     const title=document.createElement('strong');
     title.textContent='Android APK Diagnostics';
     const explanation=document.createElement('p');
-    explanation.textContent='If camera, catch saving, or GPS fails, run these checks. They do not access your actual catch records or location. Open-Meteo is tested using a fixed test coordinate, not your GPS.';
+    explanation.textContent='If camera, catch saving, or GPS fails, run these checks. They do not access your actual catch records or location. Open-Meteo and USGS are tested with fixed public test locations, not your GPS.';
     explanation.style.cssText='margin:8px 0;line-height:1.4';
     const controls=document.createElement('div');
     controls.style.cssText='display:flex;gap:8px;flex-wrap:wrap';

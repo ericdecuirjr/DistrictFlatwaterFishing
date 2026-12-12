@@ -2,7 +2,7 @@ name: Build District Flatwater Fishing APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/photo-reference-measurement, fix/photo-zoom-fit, fix/s23-original-photo-gps, fix/s23-gps-build-3-8-2, feature/controlled-upgrade-3-9-0, feature/presentation-navigation-3-10-0, feature/trips-quick-catch, feature/delete-trip, feature/saved-spots-measurement, feature/batch-catches]
+    branches: [main, feature/photo-reference-measurement, fix/photo-zoom-fit, fix/s23-original-photo-gps, fix/s23-gps-build-3-8-2, feature/controlled-upgrade-3-9-0, feature/presentation-navigation-3-10-0, feature/trips-quick-catch, feature/delete-trip, feature/saved-spots-measurement, feature/batch-catches, release/4.1.1-reliability]
 permissions:
   contents: read
 jobs:
@@ -44,6 +44,10 @@ jobs:
           node --check photo-measurement-ui.mjs
           node test-controlled-upgrade.mjs
           node test-trip-storage.mjs
+          node test-water.mjs
+          node test-fishing-mode.mjs
+          node test-routes.mjs
+          node test-redesign.mjs
           node --check test-trips-browser.mjs
           node --check app.js
           node --check photo-metadata.js
@@ -68,6 +72,8 @@ jobs:
           timeout 120s node test-photo-measurement-browser.mjs
           timeout 120s node test-trips-browser.mjs
           timeout 120s node test-batch-browser.mjs
+          timeout 120s node test-conditions-browser.mjs
+          timeout 120s node test-map-toggle-browser.mjs
       - name: Upload measurement preview
         if: always()
         uses: actions/upload-artifact@v4
