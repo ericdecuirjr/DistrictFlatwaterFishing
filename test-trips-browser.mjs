@@ -24,6 +24,18 @@ try {
  const click=async selector=>{const p=await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)throw Error('Missing control');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});};
  const fill=async(selector,value)=>evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
  await send('Runtime.enable');await send('Page.enable');await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ await send('Page.addScriptToEvaluateOnNewDocument',{source:`(() => {
+  const original=window.fetch;
+  window.fetch=(url,...args)=>{
+   if(!String(url).startsWith('https://api.waterdata.usgs.gov/'))return original(url,...args);
+   const query=new URL(url).searchParams;
+   const time=Date.parse(query.get('datetime').split('/')[1]);
+   const features=[24,3,0].map(h=>({properties:{monitoring_location_id:query.get('monitoring_location_id'),
+    parameter_code:'00060',unit_of_measure:'ft3/s',time:new Date(time-h*3600000).toISOString(),value:String(120-h)}}));
+   return Promise.resolve(new Response(JSON.stringify({features})));
+  };
+  return true;
+ })()`});
  console.log('Navigation:',await send('Page.navigate',{url:'http://127.0.0.1:8765'}));await wait('window.__DF_CATCH_APP_BOOT?.initialized');await wait("!document.querySelector('#df-launch-splash')");console.log('Packaged app initialized');
 
  const assert=(v,m)=>{if(!v)throw Error(m);};
@@ -58,19 +70,6 @@ try {
  assert(await evaluate("(async()=> (await window.DistrictFlatwaterSpots.getAll()).some(s=>s.targetSpecies==='both'))()"),'Target species survives reopen');
  await click('#tab-home');
  await wait("document.querySelector('#water-detail').textContent.includes('01646500 · Proxy gauge')");
- await evaluate(`(() => {
-  const original=window.fetch;
-  window.fetch=(url,...args)=>{
-   if(!String(url).startsWith('https://api.waterdata.usgs.gov/'))return original(url,...args);
-   const query=new URL(url).searchParams;
-   const time=Date.parse(query.get('datetime').split('/')[1]);
-   const features=[24,3,0].map(h=>({properties:{monitoring_location_id:query.get('monitoring_location_id'),
-    parameter_code:'00060',unit_of_measure:'ft3/s',time:new Date(time-h*3600000).toISOString(),value:String(120-h)}}));
-   return Promise.resolve(new Response(JSON.stringify({features})));
-  };
-  return true;
- })()`);
- await click('#water-detail button');
  await wait("Boolean(document.querySelector('#water-detail .preferred') && document.querySelector('#water-detail svg'))");
  const summary=await evaluate("document.querySelector('#water-detail').innerText");
  const change=summary.match(/24h change[^+\d-]*([+-]?\d+(?:[.,]\d+)?)\s*cfs/i);
