@@ -46,12 +46,15 @@ console.log('Water checks passed');
 const detail={textContent:'Check water'},compare={replaceChildren(){this.cleared=true;}};
 let release;
 const pending=new Promise(resolve=>{release=resolve;});
-const controls={'water-detail':detail,'water-compare':compare,'home-recent':{}};
+const controls={'water-detail':detail,'water-compare':compare,'home-recent':{},
+ 'home-water':{},'home-target':{},'home-fetch':{},'wind-button':{},'flow-button':{},
+ 'wind-val':{},'pressure-val':{},'flow-val':{},sky:{},'window-pick':{},
+ 'home-weather':{replaceChildren(){}}};
 const home=vm.createContext({
- $:key=>controls[key],getAll:()=>pending,spotRows:async()=>[],tripRows:async()=>[],
+ $:key=>controls[key],cancelForecast:()=>{},getAll:()=>pending,spotRows:async()=>[],tripRows:async()=>[],
  renderOutlook:()=>{detail.textContent='Fresh controls';}
 });
-vm.runInContext('let homeRevision=0;'+source.slice(source.indexOf('async function renderHome()'),source.indexOf(' const rows=all.slice(0,3);'))+'}',home);
+vm.runInContext('let homeRevision=0,conditionsRecoveryPending=false;'+source.slice(source.indexOf('async function renderHome()'),source.indexOf(' const rows=all.slice(0,3);'))+'}',home);
 const loading=home.renderHome();
 assert.equal(detail.textContent,'Loading saved spots…');
 assert.equal(compare.cleared,true);
