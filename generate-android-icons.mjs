@@ -37,3 +37,7 @@ const drawable=join(root,'drawable');
 mkdirSync(drawable,{recursive:true});
 writeFileSync(join(drawable,'df_brand_icon_background.xml'),'<?xml version="1.0" encoding="utf-8"?>\n<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle"><solid android:color="#00380e"/></shape>\n');
 console.log('Generated branded Android launcher assets from branding-logo.svg');
+
+// This is the first post-sync Android preparation step in the APK workflow.
+const {prepareRoutes}=await import('./prepare-route-android.mjs');
+prepareRoutes();

@@ -266,3 +266,14 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #b4
 .trip-effort{width:100%;text-align:left;font-size:.85rem;border-collapse:collapse}
 .trip-effort td,.trip-effort th{padding:8px 4px;border-bottom:1px solid #dbe7df}
 .trip-effort td:first-child{width:48%}
+
+/* Optional Android route recording */
+#route-controls{background:#edf5ef;border:1px solid #c5dad0;border-radius:18px;margin:18px 0;padding:16px}
+#route-state{display:block;margin:8px 0}
+#route-distance{font-variant-numeric:tabular-nums;font-size:.9rem}
+#route-controls .button,#route-dialog .button{width:100%;margin-top:8px;min-height:48px}
+#route-dialog{width:min(94vw,620px);max-height:90dvh;border:none;border-radius:20px;padding:18px;color:#123d33;overflow-wrap:anywhere}
+#route-dialog::backdrop{background:#08291ec2}
+#route-dialog h2{margin:4px 0}
+#route-plot{height:clamp(220px,42vh,440px);background:#ebf3ef;border-radius:14px;overflow:hidden}
+#route-plot>svg{width:100%;height:100%}

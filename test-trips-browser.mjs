@@ -83,16 +83,20 @@ try {
  const photo=async()=>{await evaluate(`(async()=>{const c=document.createElement('canvas');c.width=400;c.height=200;const blob=await new Promise(r=>c.toBlob(r,'image/png'));const dt=new DataTransfer();dt.items.add(new File([blob],'catch.png',{type:'image/png'}));const e=document.querySelector('#upload-input');e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await wait("!document.querySelector('#measure-photo').disabled");};
  await photo();await fill('#species','Largemouth bass');await fill('#lure','Worm');await fill('#technique','Texas rig');
  await fill('#gps-latitude','39.1');await fill('#gps-longitude','-77.7');await click('#save-another');
- await wait("document.querySelector('#trip-history').textContent.includes('1 catches')");
+ // A rate such as 14.02 catches/hr can match a substring search for "2 catches".
+ const waitForCount=async count=>wait(`!document.querySelector('#save-another').disabled &&
+  document.querySelector('#trip-history .trip-summary > p')?.textContent.endsWith(' · ${count} catches')`);
+ await waitForCount(1);
  assert(await evaluate("!document.querySelector('#screen-log').hidden&&document.querySelector('#species').value===''&&document.querySelector('#lure').value==='Worm'&&document.querySelector('#technique').value==='Texas rig'"),'Quick log reset/tackle');
  assert(await evaluate("document.querySelector('#gps-latitude').value===''") ,'GPS must not carry silently');
  await click('#use-trip-context');assert(await evaluate("document.querySelector('#gps-latitude').value==='39.1'"),'Explicit trip GPS');
- await photo();await fill('#species','Smallmouth bass');await click('#save-another');await wait("document.querySelector('#trip-history').textContent.includes('2 catches')");
+ await photo();await fill('#species','Smallmouth bass');await click('#save-another');await waitForCount(2);
  await send('Page.reload');await wait('window.__DF_CATCH_APP_BOOT?.initialized');await wait("!document.querySelector('#df-launch-splash')");await click('#tab-log');await wait("!document.querySelector('#screen-log').hidden");
  assert(await evaluate("document.querySelector('#trip-status').textContent.includes('Sleeter')"),'Trip survives reload');
  await click('#end-trip');await wait("document.querySelector('#trip-status').textContent.includes('No active')");
  const records=await evaluate(`new Promise(resolve=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,q=d.transaction('catches').objectStore('catches').getAll();q.onsuccess=()=>{resolve(q.result.map(({photo,...c})=>c));d.close()}}})`);
- assert(records.length===3&&records.find(c=>c.id==='legacy').notes==='preserve me','Legacy data preserved');
+ assert(records.length===3,'Expected legacy catch plus two new catches, found '+records.length);
+ assert(records.find(c=>c.id==='legacy')?.notes==='preserve me','Legacy catch or original note missing after reload');
  assert(records.filter(c=>c.tripId).length===2,'Both catches linked');assert(records.find(c=>c.species==='Smallmouth bass').locationSource==='trip','Shared location provenance');
  await evaluate("document.querySelector('#trip-history').parentElement.open=true;window.confirm=()=>false");
  await click('#trip-history .trip-summary > button[aria-label^="Delete trip"]');
