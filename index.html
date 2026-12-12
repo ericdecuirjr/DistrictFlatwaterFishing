@@ -11,7 +11,7 @@
   <title>District Flatwater | Catch Log</title>
   <link rel="stylesheet" href="./phase3.css" />
 </head>
-<body>
+<body data-screen="home">
   <div id="df-launch-splash" class="df-launch-splash" role="status" aria-label="District Flatwater Fishing starting">
     <img src="./branding-logo.svg" alt="" width="190" height="190" />
     <strong>DISTRICT FLATWATER</strong>
@@ -19,7 +19,7 @@
   </div>
   <div class="df-sticky-brand-shell">
   <header class="masthead">
-    <div class="brand"><img src="./branding-logo.svg" alt="" width="44" height="44" /><div><b>DISTRICT FLATWATER</b><span>THE CATCH LOG</span></div></div>
+    <div class="brand"><img src="./branding-logo.svg" alt="" width="44" height="44" /><div><b id="screen-name">District Flatwater</b><span>District Flatwater Fishing</span></div></div>
     <span class="connection"><span id="network-dot" class="dot"></span><span id="network-label">Checking...</span></span>
   </header>
 
@@ -27,26 +27,40 @@
   <main>
     <section id="screen-home" class="screen" aria-labelledby="home-heading">
       <section class="intro" aria-label="District Flatwater Fishing banner">
-      <div class="intro-copy">
-        <div class="eyebrow" id="home-day"></div>
-        <h2 id="home-heading">Fishing logbook</h2>
-        <div class="stats"><div><strong id="total-catches">0</strong><span>Catches</span></div><div><strong id="total-species">0</strong><span>Species</span></div><div><strong id="latest-date">—</strong><span>Last catch</span></div></div>
+        <img class="intro-emblem" src="./branding-logo.svg" alt="District Flatwater Fishing bass and fleur-de-lis emblem" width="240" height="240" />
+        <div class="intro-copy">
+          <h2 class="sr" id="home-heading">District Flatwater Fishing</h2>
+          <label class="sr" for="home-water">Saved spot</label>
+          <select id="home-water"><option>Fishing logbook</option></select>
+          <div id="home-day"></div><div id="sky"></div>
+        </div>
+      </section>
+      <div class="weather-strip">
+        <button disabled type="button" id="wind-button" aria-label="Check weather forecast"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M2 8h11a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M2 16h10a3 3 0 1 1-3 3"/></svg>Wind<strong id="wind-val">—</strong></button>
+        <div><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0zM12 15l5-6M6 12h1M12 6v1"/></svg>Pressure<strong id="pressure-val">—</strong></div>
+        <button disabled type="button" id="flow-button" aria-label="Check USGS flow"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M2 7q3-3 6 0t6 0t7 0M2 12q3-3 6 0t6 0t7 0M2 17q3-3 6 0t6 0t7 0"/></svg>Flow<strong id="flow-val">—</strong></button>
       </div>
-      <img class="intro-emblem" src="./branding-logo.svg" alt="District Flatwater Fishing bass and fleur-de-lis emblem" width="240" height="240" />
-    </section>
-      <div class="home-shortcuts"><button id="home-log" class="button primary" type="button">+ Log a catch</button><button class="button secondary" data-tab="spots" type="button">Saved spots</button></div>
-      <button id="home-trip" class="button primary" type="button">Start fishing →</button>
+      <div class="home-shortcuts">
+        <button id="home-trip" class="button primary" type="button">Start fishing →</button>
+        <button id="home-log" class="button secondary" type="button"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>Log catch</button>
+      </div>
       <section class="panel outlook" aria-label="Fishing outlook">
-        <div class="eyebrow">PLAN YOUR OUTING</div>
-        <h2>Fishing outlook</h2>
-        <label for="home-target">Target species</label>
-        <select id="home-target"><option value="">All species</option><option value="trout">Trout</option><option value="bass">Bass</option></select>
-        <label for="home-water">Saved spot</label>
-        <select id="home-water"></select>
-        <div id="home-pattern" aria-live="polite"></div>
+        <div class="v-row"><h2>Fishing outlook</h2><button class="button ghost compact" data-tab="spots" type="button">Saved spots →</button></div>
+        <div class="v-row">
+          <select id="home-target" aria-label="Target species"><option value="">All species</option><option value="trout">Trout</option><option value="bass">Bass</option></select>
+          <button type="button" class="button primary" id="home-fetch" hidden>Check forecast</button>
+        </div>
+        <div id="window-pick"></div>
         <div id="home-weather" aria-live="polite"></div>
-        <button type="button" class="button primary" id="home-fetch" hidden>Check forecast</button>
-        <small id="home-source" hidden>Uses approximate spot coordinates with <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. Times are local to the spot.</small>
+        <small id="home-source" hidden>On request, <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> uses approximate coordinates. Times are local to the spot.</small>
+      </section>
+      <div class="section-title"><h2>Recent catches</h2><button class="button ghost compact" data-tab="gallery" type="button">View all →</button></div>
+      <div id="home-recent" class="home-recent"></div>
+
+      <div class="panel totals"><div class="stats"><div><strong id="total-catches">0</strong><span>Catches</span></div><div><strong id="total-species">0</strong><span>Species</span></div><div><strong id="latest-date">—</strong><span>Last catch</span></div></div></div>
+      <section class="panel outlook">
+        <h2>Spot history</h2>
+        <div id="home-pattern" aria-live="polite"></div>
       </section>
       <section class="panel hydro" aria-labelledby="water-title">
         <div class="eyebrow">USGS · WATER CONDITIONS</div>
@@ -55,15 +69,13 @@
         <div id="water-compare"></div>
         <p class="helper">Provisional readings · Times in your device’s time zone. Flow colors reflect personal preferences only. They cannot establish safe wading or boating conditions.</p>
       </section>
-      <div class="section-title"><h2>Recent catches</h2><button class="button ghost compact" data-tab="gallery" type="button">View all →</button></div>
-      <div id="home-recent" class="home-recent"></div>
-      <div class="panel home-backup"><h3>Keep your logbook safe</h3><p>Photos and catches live on this device. Keep a backup before changing phones.</p><button class="button secondary" type="button" data-tab="settings">Backup & storage</button></div>
+
     </section>
 
     <section id="screen-log" class="screen" aria-labelledby="log-heading" hidden>
       <div class="section-title"><div><div class="eyebrow">YOUR NEXT STORY</div><h2 id="log-heading">Log a catch</h2></div><small id="edit-label" hidden>Editing saved catch</small></div>
-      <p class="form-guide">Start with a photo and species. Add a location or more details when you need them.</p>
-      <div class="panel" id="trip-panel">
+      <button type="button" id="trip-tools" aria-expanded="false" aria-controls="trip-panel" class="button ghost">Fishing trips →</button>
+      <div class="panel" id="trip-panel" hidden>
         <div class="eyebrow">FISHING TRIP</div>
         <p id="trip-status" role="status"></p>
         <div id="trip-start-fields">
@@ -118,10 +130,10 @@
         <button class="button ghost" type="button" id="trip-exit">Back to catch log</button>
       </div>
       <div class="panel photo-panel">
-        <h3>1 · Catch photo</h3>
+        <h3>Catch photo</h3>
 
-        <div id="photo-well" class="photo-well"><img id="photo-preview" alt="Selected catch photograph" hidden /><div id="photo-placeholder" class="photo-placeholder"><div class="fish-illustration">🐟</div><strong>Start with a catch photo</strong><span>Take a picture or choose one from your gallery.</span></div></div>
-        <div class="photo-buttons"><button id="take-photo" class="button primary" type="button">📷 Take photo</button><button id="choose-photo" class="button secondary" type="button">+ Choose photo</button></div>
+        <div id="photo-well" class="photo-well"><img id="photo-preview" alt="Selected catch photograph" hidden /><div id="photo-placeholder" class="photo-placeholder"><div class="fish-illustration"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M3 6l4 6-4 6 1-6zM7 12Q14 2 22 12Q14 22 7 12M17 11h.2"/></svg></div><strong>Start with a catch photo</strong><span>Take a picture or choose one from your gallery.</span></div></div>
+        <div class="photo-buttons"><button id="take-photo" class="button primary" type="button"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>Camera</button><button id="choose-photo" class="button secondary" type="button"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M3 4h18v16H3zM3 17l6-6 4 4 3-3 5 5M16 8h.1"/></svg>Gallery</button></div>
         <button id="measure-photo" class="button secondary" type="button" disabled>Set reference / measure fish</button><p id="measurement-status" aria-live="polite"></p>
         <button id="choose-batch" class="button secondary" type="button">Import multiple catches</button><input id="batch-input" type="file" accept="image/*" multiple hidden/><div id="batch-panel" class="panel" hidden><h3>Review photo batch</h3><p id="batch-status" role="status"></p><p>Review species and date/GPS for each photo, then save to continue. Lure and technique carry forward; GPS and species do not. Saved catches join the active trip. Keep the app open until finished. Up to 10 photos per batch.</p><div class="photo-buttons"><button id="batch-skip" type="button" class="button secondary">Skip this photo</button><button id="batch-stop" type="button" class="button ghost">Stop import</button></div></div>
         <input id="camera-input" type="file" accept="image/*" capture="environment" hidden />
@@ -140,16 +152,17 @@
         <p class="helper">Photos stay on this device. They are sent to Gemini only if you tap “Identify with Gemini.”</p>
       </div>
       <div class="panel">
-        <div class="panel-heading"><h3>2 · Fish details</h3><span class="pill">AI + manual</span></div>
+        <div class="panel-heading"><h3>Catch details</h3><span class="pill">AI + manual</span></div>
         <button id="identify-btn" type="button" class="button ai" disabled>✦ Identify with Gemini</button>
         <div id="ai-result" class="ai-result" hidden></div>
         <label for="species">Species <span class="required">*</span></label>
         <input id="species" type="text" placeholder="e.g. Largemouth bass" autocomplete="off" list="species-options" maxlength="100" />
         <datalist id="species-options"><option value="Largemouth bass"/><option value="Smallmouth bass"/><option value="Striped bass"/><option value="Bluegill"/><option value="Black crappie"/><option value="White crappie"/><option value="Channel catfish"/><option value="Rainbow trout"/><option value="Northern pike"/><option value="Walleye"/><option value="Red drum"/><option value="Spotted seatrout"/><option value="Flounder"/></datalist>
+        <div class="two-col"><div><label for="length">Length (inches)</label><input id="length" type="number" min="0" max="200" step="0.1" inputmode="decimal" placeholder="—" /></div><div><label for="weight">Weight (pounds)</label><input id="weight" type="number" min="0" max="2000" step="0.01" inputmode="decimal" placeholder="—" /></div></div><label for="lure">Lure or fly</label><input id="lure" type="text" maxlength="120" placeholder="What worked?" />
         <p class="helper">Gemini's result is only a suggestion; review it before saving.</p>
       </div>
       <details class="panel form-section" id="location-section">
-        <summary><span>3 · Location & conditions</span><small>Optional · GPS, date & weather</small></summary>
+        <summary><span>Location &amp; conditions</span><small>Optional · GPS, date & weather</small></summary>
         <label for="caught-at">Time logged</label>
         <input id="caught-at" type="datetime-local" />
         <p class="helper">Defaults to when the photo is selected unless you choose its original EXIF date. You can edit this field.</p>
@@ -186,13 +199,13 @@
           <p class="helper">Open-Meteo historical data are modeled estimates, not direct measurements. Time is matched to the closest UTC hour. Recent dates, older years, and some locations may lack data. Only the selected coordinates and date range are sent to Open-Meteo.</p>
         </div>
       </details>
-      <details class="panel form-section" id="details-section"><summary><span>More catch details</span><small>Optional · size, lure & spot</small></summary><div class="two-col"><div><label for="length">Length (inches)</label><input id="length" type="number" min="0" max="200" step="0.1" inputmode="decimal" placeholder="—" /></div><div><label for="weight">Weight (pounds)</label><input id="weight" type="number" min="0" max="2000" step="0.01" inputmode="decimal" placeholder="—" /></div></div><label for="lure">Bait / lure</label><input id="lure" type="text" maxlength="120" placeholder="What worked?" /><label for="technique">Technique</label><input id="technique" maxlength="120" placeholder="e.g. Fly fishing, jigging, topwater"/><p class="helper">Your last saved lure and technique fill in for the next catch. Change or clear them anytime.</p><datalist id="known-waters"></datalist><label for="spot-name">Fishing spot name</label><input id="spot-name" list="known-waters" maxlength="100" placeholder="e.g. North cove"/><label><input id="favorite-spot" type="checkbox" style="width:auto"/> Favorite fishing spot</label><label for="notes">Notes</label><textarea id="notes" rows="3" maxlength="1500" placeholder="Water conditions, technique, or a good story..."></textarea></details>
+      <details class="panel form-section" id="details-section"><summary><span>Technique &amp; notes</span><small>Technique, spot &amp; notes</small></summary><label for="technique">Technique</label><input id="technique" maxlength="120" placeholder="e.g. Fly fishing, jigging, topwater"/><p class="helper">Your last saved lure and technique fill in for the next catch. Change or clear them anytime.</p><datalist id="known-waters"></datalist><label for="spot-name">Fishing spot name</label><input id="spot-name" list="known-waters" maxlength="100" placeholder="e.g. North cove"/><label><input id="favorite-spot" type="checkbox" style="width:auto"/> Favorite fishing spot</label><label for="notes">Notes</label><textarea id="notes" rows="3" maxlength="1500" placeholder="Water conditions, technique, or a good story..."></textarea></details>
       <div class="form-actions"><button id="save-another" class="button secondary" type="button">Save &amp; log another</button><button id="save-btn" class="button primary save" type="button">Save catch</button><button id="cancel-edit" class="button ghost" type="button" hidden>Cancel editing</button></div>
     </section>
     <section id="screen-gallery" class="screen" aria-labelledby="gallery-heading" hidden>
       <div class="section-title"><div><div class="eyebrow">YOUR COLLECTION</div><h2 id="gallery-heading">Catch gallery</h2></div><button id="new-from-gallery" class="button secondary compact" type="button">+ Add catch</button></div>
-      <div class="panel filter-bar"><div class="gallery-search"><label for="catch-search">Search catches</label><input id="catch-search" type="search" placeholder="Species, spot, lure or notes"/></div><div><label for="species-filter">Species</label><select id="species-filter"><option value="">All species</option></select></div><div><label for="sort-by">Sort by</label><select id="sort-by"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="az">Species A–Z</option><option value="za">Species Z–A</option></select></div></div>
-      <div id="gallery-grid" class="gallery-grid"></div><div id="gallery-empty" class="empty"><span>🎣</span><h3>No catches to show</h3><p>Photograph your first catch to begin your logbook.</p></div>
+<div class="chips" id="gallery-chips"><button type="button" data-filter="" aria-pressed="true">All</button><button type="button" data-filter="trout" aria-pressed="false">Trout</button><button type="button" data-filter="bass" aria-pressed="false">Bass</button><button type="button" data-filter="favorites" aria-pressed="false">♥ Favorites</button></div><details class="filters"><summary id="filter-summary">Search &amp; filters</summary><div class="panel filter-bar"><div class="gallery-search"><label for="catch-search">Search catches</label><input id="catch-search" type="search" placeholder="Species, spot, lure or notes"/></div><div><label for="species-filter">Species</label><select id="species-filter"><option value="">All species</option></select></div><div><label for="sort-by">Sort by</label><select id="sort-by"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="az">Species A–Z</option><option value="za">Species Z–A</option></select></div></div>
+      </details><div id="gallery-grid" class="gallery-grid"></div><div id="gallery-empty" class="empty"><span>🎣</span><h3>No catches to show</h3><p>Photograph your first catch to begin your logbook.</p></div>
     </section>
     <section id="screen-settings" class="screen" aria-labelledby="settings-heading" hidden>
       <div class="section-title"><div><div class="eyebrow">PREFERENCES</div><h2 id="settings-heading">Settings & backup</h2></div><button class="button secondary compact" type="button" data-tab="more">← More</button></div>
@@ -206,10 +219,10 @@
       <div class="panel"><h3>Recent app errors</h3><p>Errors while saving, selecting photos or capturing GPS appear here.</p><p id="diagnostic-output" role="status" style="overflow-wrap:anywhere" hidden>No recent errors.</p></div>
       <div id="df-diagnostics-slot"></div>
     </section>
-<section id="screen-spots" class="screen" hidden>
+<section id="screen-spots" class="screen" aria-label="Saved spots" hidden>
   <div class="section-title"><h2>Saved fishing spots</h2></div>
-  <p>Plan your next outing. Spots are private and included in catch backups.</p>
-  <div class="panel">
+  <button type="button" id="add-spot" class="button primary">＋ Add spot</button>
+  <div id="spot-editor" class="panel" hidden>
     <h3>Add or edit a spot</h3>
     <label for="spot-title">Spot name</label><input id="spot-title" maxlength="100"/>
     <label for="spot-waterbody">Waterbody</label><input id="spot-waterbody" maxlength="100"/>
@@ -261,7 +274,7 @@
     </div>
   </div>
   <label for="spot-search">Search saved spots</label><input id="spot-search" type="search" placeholder="Name, waterbody, trailhead or notes"/>
-  <div id="saved-spots-list"></div>
+<div class="chips" id="spot-chips"><button type="button" data-filter="" aria-pressed="true">All</button><button type="button" data-filter="fished" aria-pressed="false">Fished</button><button type="button" data-filter="want" aria-pressed="false">Want to try</button></div>  <div id="saved-spots-list"></div>
 </section>
     <section id="screen-more" class="screen" aria-labelledby="more-heading" hidden>
       <div class="section-title"><div><div class="eyebrow">TOOLS & PREFERENCES</div><h2 id="more-heading">More</h2></div></div>
@@ -290,18 +303,23 @@
     <p class="helper">The preview works offline. Loading tiles requests the displayed area from OpenStreetMap.</p>
     <button type="button" class="button primary" id="route-close">Close</button>
   </dialog>
+  <dialog id="photo-viewer" aria-label="Catch photo viewer">
+    <div class="v-row"><span id="viewer-caption" aria-live="polite"></span><button type="button" id="viewer-close">Close</button></div>
+    <img id="viewer-image" alt="" />
+    <div class="v-row"><button id="viewer-back" type="button">← Prev</button><button id="viewer-details" type="button">Details</button><button id="viewer-next" type="button">Next →</button></div>
+  </dialog>
   <dialog id="catch-dialog" class="catch-dialog"><div id="dialog-content"></div><form method="dialog"><button class="button secondary" type="submit">Close</button></form></dialog>
   <footer>District Flatwater <span>•</span> Made for days on the water.</footer>
   <nav id="app-bottom-nav" class="bottom-nav" aria-label="Main navigation">
     <button id="tab-home" class="bottom-nav-item active" type="button" data-tab="home" aria-current="page" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3z"/></svg><span>Home</span></button>
+    <button id="tab-map" class="bottom-nav-item" type="button" data-tab="map" aria-label="Fishing locations map">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span>Map</span>
+    </button>
     <button id="tab-log" class="bottom-nav-item" type="button" data-tab="log" aria-label="Log catch">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Log</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Catch</span>
     </button>
     <button id="tab-gallery" class="bottom-nav-item" type="button" data-tab="gallery" aria-label="Catch gallery">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Gallery</span>
-    </button>
-    <button id="tab-map" class="bottom-nav-item" type="button" data-tab="map" aria-label="Fishing locations map">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/></svg><span>Map</span>
     </button>
     <button id="tab-more" class="bottom-nav-item" type="button" data-tab="more" aria-label="More settings and tools">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>More</span>

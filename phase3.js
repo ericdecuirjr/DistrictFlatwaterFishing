@@ -112,6 +112,7 @@ function renderSpotLocations(list,status){
  }
  if(map)updateMarkers();
 }
+let requestedSpot=null;
 function setMapMode(mode){
  mapMode=mode;
  for(const value of ['catches','spots'])$('df-mode-'+value).setAttribute('aria-pressed',String(value===mode));
@@ -182,6 +183,12 @@ function updateMarkers(){
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
   if(!map||$('screen-map').hidden||markers!==fittedMarkers)return;
   map.invalidateSize({pan:false});
+  if(requestedSpot&&mapMode==='spots'){
+   const selected=requestedSpot;requestedSpot=null;
+   map.setView([selected.latitude,selected.longitude],15,{animate:false});
+   markerByKey.get('spot:'+selected.id)?.openPopup();
+   return;
+  }
   // Never center on phone GPS or a hard-coded fallback.
   if(mapMode==='spots'&&savedSpotPins.length)map.fitBounds(markers.getBounds().pad(.22),{maxZoom:14,animate:false});
   else if(groups.length===1)map.setView([groups[0].latitude,groups[0].longitude],13,{animate:false});
@@ -252,7 +259,13 @@ function init(){
  input.addEventListener('input',renderLocations);
  for(const [id,title,type] of [['df-map-lure','Filter by bait / lure','text'],['df-map-spot','Filter by spot name','text'],['df-map-favorite','Favorite spots only','checkbox']]){const label=el('label','',title),control=el('input');control.id=id;control.type=type;label.htmlFor=id;search.append(label,control);control.addEventListener('input',renderLocations);}
  const reload=button('df-refresh-map','Refresh saved locations','button secondary compact');reload.addEventListener('click',refresh);search.append(reload);
+ document.addEventListener('df-focus-spot',event=>{
+   requestedSpot=event.detail;
+   setMapMode('spots');
+   $('df-map').scrollIntoView?.({block:'center'});
+ });
  document.addEventListener('df-tab-change',event=>{
+   if(event.detail?.name!=='map')requestedSpot=null;
    if(event.detail?.name==='analytics')renderAnalytics();
    if(event.detail?.name==='map'){
      refresh().then(current=>{

@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'3.18.1'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.0.0'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '3.18.1';
+const VERSION = '4.0.0';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -450,6 +450,7 @@ function waterPanel(s,spots){
     if(!body.isConnected)return;
     body.replaceChildren();waterSummary(body,s,data);
     const flow=data['00060'].at(-1);
+    $('flow-val').textContent=flow&&Date.now()-flow.t<=2*hourMs?waterNum(flow.v)+' cfs':'—';
     if(flow){
      const normal=node('p',null,'Checking seasonal flow…');
      body.append(normal);
@@ -535,7 +536,9 @@ function fillSpot(spot={}){
  $('spot-plan').open=Boolean(spot.plan);
  $('spot-save').textContent=spotEditingId?'Update spot':'Save spot';
 }
-function clearSpot(){spotEditingId=null;fillSpot();}
+function clearSpot(){
+ spotEditingId=null;fillSpot();$('spot-editor').hidden=true;$('add-spot').textContent='＋ Add spot';
+}
 
 function spotMapUrl(latitude,longitude){
  return Number.isFinite(latitude)?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(latitude+','+longitude):'';
@@ -552,8 +555,15 @@ async function renderSpots(){
  const rows=await spotRows(),host=$('saved-spots-list');host.replaceChildren();
  const query=$('spot-search').value.trim().toLowerCase();
  if(!rows.length)host.append(node('p',null,'Save a place you want to try—even before your first catch.'));
- for(const spot of rows.filter(s=>[s.name,s.waterbody,s.access,s.launch,s.plan?.trailhead].join(' ').toLowerCase().includes(query)).sort((a,b)=>a.name.localeCompare(b.name))){
-  const card=node('div','panel');card.append(node('h3',null,spot.name));
+ for(const spot of rows.filter(s=>(!spotFilter||s.status===spotFilter)&&[s.name,s.waterbody,s.access,s.launch,s.plan?.trailhead].join(' ').toLowerCase().includes(query)).sort((a,b)=>a.name.localeCompare(b.name))){
+  const shell=node('article','panel spot-tile');
+  const cover=node('div','spot-cover'+(scenicWater(spot)?' lake':''));
+  cover.append(node('span',spot.status==='want'?'want':'done',spot.status==='want'?'★ Want to try':'✓ Fished'));
+  const card=node('details','spot-info'),heading=node('summary');
+  const info=[{both:'Trout & bass',trout:'Trout',bass:'Bass'}[spot.targetSpecies],spot.launch?'Kayak launch':'',
+    spot.plan?.hikeMiles!=null?'Hike '+spot.plan.hikeMiles+' mi':''].filter(Boolean).join(' · ');
+  heading.append(node('strong',null,spot.name),node('small',null,info||spot.waterbody||'View details'));
+  card.append(heading);
   appendInfo(card,'Waterbody',spot.waterbody);
   if(station(spot))appendInfo(card,'USGS',stationLabel(spot));
   appendInfo(card,'Status',spot.status==='want'?'Want to try':'Fished');
@@ -575,11 +585,23 @@ async function renderSpots(){
   if(links.childElementCount)card.append(links);
   const actions=node('div','photo-buttons');
   const edit=node('button','button secondary compact','Edit spot');edit.type='button';
-  edit.onclick=()=>{spotEditingId=spot.id;fillSpot(spot);$('spot-title').focus();};
+  edit.onclick=()=>{spotEditingId=spot.id;fillSpot(spot);openSpotEditor();};
   const remove=node('button','button ghost compact','Delete spot');remove.type='button';
   remove.onclick=async()=>{if(!confirm('Delete '+spot.name+'? Your catches and trips will stay saved.'))return;try{await writeSpot(spot,true);if(spotEditingId===spot.id)clearSpot();await renderSpots();document.dispatchEvent(new Event('df-spots-changed'));}catch(e){notify('Could not delete spot: '+e.message,true);}};
-  actions.append(edit,remove);card.append(actions);host.append(card);
+  actions.append(edit,remove);card.append(actions);
+  shell.append(cover,card);
+  const shortcuts=node('div','spot-links');
+  if(Number.isFinite(spot.latitude)){
+   const map=waterButton('Map',()=>{tab('map');document.dispatchEvent(new CustomEvent('df-focus-spot',{detail:spot}));});
+   shortcuts.append(map);
+  }
+  const pin=Number.isFinite(plan?.latitude)?plan:spot;
+  if(Number.isFinite(pin.latitude))appendSpotLink(shortcuts,plan===pin?'Trailhead directions':'Directions',
+   'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(pin.latitude+','+pin.longitude));
+  if(shortcuts.childElementCount)shell.append(shortcuts);
+  host.append(shell);
  }
+ if(!host.childElementCount)host.append(node('p','empty','No spots match those filters.'));
 }
 
 function readSpotCoordinates(latitude,longitude,label){
@@ -659,6 +681,9 @@ const collecting=new Set();
 function currentRig(t){return tripEvents(t).at(-1);}
 function fishingView(on){
  $('screen-log').classList.toggle('fishing',on);
+ $('screen-name').textContent=on?'Fishing mode':'Log catch';
+ $('trip-panel').hidden=!on;
+ $('trip-tools').setAttribute('aria-expanded',String(on));
  $('log-heading').textContent=on?'Fishing mode':'Log a catch';
  window.scrollTo(0,0);
 }
@@ -1024,6 +1049,7 @@ async function renderTrips(openId=null){
   $('trip-next').value='';
   if(activeTrip&&!editingId&&!photoBlob)applyRig();
  }
+ $('trip-tools').textContent=activeTrip?'Trip · '+activeTrip.name+' →':'Fishing trips →';
  tripCount=activeTrip?catches.filter(c=>c.tripId===activeTrip.id).length:0;
  updateClock();
  if(activeTrip&&nativeBridge()?.routes){
@@ -1082,7 +1108,9 @@ function rememberTackle(){try{localStorage.setItem('df-last-tackle',JSON.stringi
 function fillTackle(){try{const t=JSON.parse(localStorage.getItem('df-last-tackle')||'{}');$('lure').value=t.lure||'';$('technique').value=t.technique||'';}catch{}}
 function tab(name){
   const requested=$('screen-'+name)?name:'log';
-  if(requested==='log')fishingView(false);
+  document.body.dataset.screen=requested;
+ $('screen-name').textContent=({home:'District Flatwater',gallery:'Catch gallery',spots:'Saved spots',map:'Fishing map',more:'More',settings:'Settings',diagnostics:'Diagnostics',analytics:'Catch analytics'})[requested]||'Log catch';
+ if(requested==='log')fishingView(false);
   const navName=requested==='spots'?'more':['settings','diagnostics','analytics'].includes(requested)?'more':requested;
   document.querySelectorAll('main > .screen').forEach(screen=>{screen.hidden=screen.id!=='screen-'+requested;});
   // The branded banner now sits outside main and remains visible on every tab.
@@ -1395,7 +1423,7 @@ if(!old&&activeTrip&&record.tripId===activeTrip.id&&Number.isFinite(record.latit
  t.context={latitude:record.latitude,longitude:record.longitude,weather:record.weather};
 });}catch{notify('Catch saved; shared trip conditions could not be updated.',true);}}
 if(batch){batch.saved++;batch.items[batch.index]=null;batch.index++;await loadBatchPhoto();try{await refreshStats();await renderTrips();}catch{notify('Catch saved. Reopen the app to refresh summaries.');}return;}
-notify(editingId?'Catch updated.':'Catch saved to this device.');resetForm();await refreshStats();await renderTrips();tab(logAnother?'log':'gallery');}catch(e){notify('Saving failed: '+(e?.message||String(e))+'. Check device storage and try a smaller photo.',true);}finally{$('save-btn').disabled=false;$('save-another').disabled=false;renderBatch();}}
+notify(editingId?'Catch updated.':'Catch saved to this device.');resetForm();await refreshStats();await renderTrips();if(logAnother){window.scrollTo(0,0);}else tab('gallery');}catch(e){notify('Saving failed: '+(e?.message||String(e))+'. Check device storage and try a smaller photo.',true);}finally{$('save-btn').disabled=false;$('save-another').disabled=false;renderBatch();}}
 async function refreshStats(){const data=await getAll();$('total-catches').textContent=String(data.length);$('total-species').textContent=String(new Set(data.map(x=>String(x.species||'').trim().toLowerCase()).filter(Boolean)).size);data.sort((a,b)=>Date.parse(b.capturedAt)-Date.parse(a.capturedAt));$('latest-date').textContent=data.length?shortDate(data[0].capturedAt):'—';}
 let homeUrls=[];
 let forecastRequest;
@@ -1423,14 +1451,20 @@ function renderOutlook(spots,trips,catches){
   water.replaceChildren(...ranked.map(({spot})=>new Option(spot.name,spot.id)));
   if(keepSelection&&ranked.some(r=>r.spot.id===previous))water.value=previous;
   water.disabled=!ranked.length;
-  if(!ranked.length)water.add(new Option('No matching spots',''));
+  if(!ranked.length)water.add(new Option(spots.length?'No matching spots':'Fishing logbook',''));
   function select(){
    forecastRequest?.abort();forecastRequest=null;
    pattern.replaceChildren();weather.replaceChildren();
    check.hidden=$('home-source').hidden=true;
    const selected=ranked[water.selectedIndex];
+   $('screen-home').classList.toggle('lake',scenicWater(selected?.spot));
+   for(const id of ['wind-val','pressure-val','flow-val'])$(id).textContent='—';
+   $('sky').textContent=$('window-pick').textContent='';
+   $('wind-button').disabled=true;
+   $('flow-button').disabled=!station(selected?.spot);
    waterPanel(selected?.spot,ranked.map(r=>r.spot));
    if(!selected){
+    $('sky').textContent=spots.length?'Try all species':'Add a saved spot to check conditions';
     pattern.append(node('p',null,spots.length?'Choose All species or update your saved spot targets.':'Add a location in Saved spots to see your catch history and local forecast.'));
     return;
    }
@@ -1452,7 +1486,7 @@ function renderOutlook(spots,trips,catches){
     return;
    }
    check.hidden=$('home-source').hidden=false;
-   check.disabled=false;
+   check.disabled=false;$('wind-button').disabled=false;
    check.textContent=point===spot?'Check forecast':'Check trailhead forecast';
    check.onclick=()=>loadOutlook(point,weather,check);
   }
@@ -1467,6 +1501,8 @@ async function loadOutlook(point,host,button){
  const request=forecastRequest=new AbortController();
  const timer=setTimeout(()=>request.abort(),12000);
  button.disabled=true;
+ $('window-pick').textContent=$('sky').textContent='';
+ $('pressure-val').textContent=$('wind-val').textContent='—';
  host.replaceChildren(node('p',null,'Checking conditions…'));
  const params=new URLSearchParams({
   latitude:point.latitude.toFixed(2),longitude:point.longitude.toFixed(2),
@@ -1491,6 +1527,9 @@ async function loadOutlook(point,host,button){
    const cell=node('div',null,label);
    cell.append(node('strong',null,value));grid.append(cell);
   }
+  $('sky').textContent=wmoName(c.weather_code)+' · '+Math.round(c.temperature_2m)+'°F · '+c.time.slice(11);
+  $('wind-val').textContent=Number.isFinite(c.wind_speed_10m)?Math.round(c.wind_speed_10m)+' mph':'—';
+  $('pressure-val').textContent=Number.isFinite(c.pressure_msl)?(c.pressure_msl*.0295299830714).toFixed(2)+' inHg':'—';
   metric(wmoName(c.weather_code),Math.round(c.temperature_2m)+'°F air');
   if(Number.isFinite(c.wind_speed_10m))metric('Wind',Math.round(c.wind_speed_10m)+' mph');
   if(Number.isFinite(c.pressure_msl))metric(trend||'Pressure',Math.round(c.pressure_msl)+' hPa');
@@ -1510,6 +1549,7 @@ async function loadOutlook(point,host,button){
   }
   const best=options.sort((a,b)=>a.score-b.score)[0];
   if(best){
+   $('window-pick').textContent='☀  '+(best.time.startsWith(day)?'Today':'Tomorrow')+' · '+best.time.slice(11)+'–'+best.end.slice(11);
    host.append(node('strong',null,'Daylight pick'+' · '+(best.time.startsWith(day)?'Today':'Tomorrow')+' '+best.time.slice(11)+'–'+best.end.slice(11)),
     node('p',null,Math.round(best.rain)+'% precipitation · '+Math.round(best.wind)+' mph wind. Based on wind and precipitation only.'));
   }else host.append(node('p',null,'No light-wind, lower-rain daylight hour found through tomorrow.'));
@@ -1542,12 +1582,137 @@ async function renderHome(){
 function node(tag,cls,content){const el=document.createElement(tag);if(cls)el.className=cls;if(content!==undefined)el.textContent=String(content);return el;}
 function appendInfo(parent,label,value){if(value===null||value===undefined||value==='')return;const p=node('p');const strong=node('strong',null,label+': ');p.append(strong,document.createTextNode(String(value)));parent.append(p);}
 function releaseGalleryUrls(){for(const u of galleryUrls)URL.revokeObjectURL(u);galleryUrls=[];}
-async function renderGallery(){const list=await getAll();const select=$('species-filter'),currentFilter=select.value,uniques=[...new Set(list.map(x=>x.species).filter(Boolean))].sort((a,b)=>a.localeCompare(b));select.replaceChildren(new Option('All species',''));for(const sp of uniques)select.add(new Option(sp,sp));if(uniques.includes(currentFilter))select.value=currentFilter;
-  const f=select.value.toLowerCase();const query=$('catch-search').value.trim().toLowerCase();let rows=list.filter(x=>(!f||x.species.toLowerCase()===f)&&(!query||[x.species,x.spotName,x.lure,x.technique,x.notes].some(v=>String(v||'').toLowerCase().includes(query))));const sort=$('sort-by').value;rows.sort((a,b)=>sort==='az'?a.species.localeCompare(b.species):sort==='za'?b.species.localeCompare(a.species):sort==='oldest'?Date.parse(a.capturedAt)-Date.parse(b.capturedAt):Date.parse(b.capturedAt)-Date.parse(a.capturedAt));
-  const grid=$('gallery-grid');releaseGalleryUrls();grid.replaceChildren();$('gallery-empty').hidden=rows.length>0;
-  for(const item of rows){const card=node('article','catch-card');const img=node('img','photo');const url=URL.createObjectURL(item.photo);galleryUrls.push(url);img.src=url;img.alt='Catch photo: '+item.species;img.loading='lazy';const body=node('div','catch-body'),title=node('strong',null,item.species),date=node('small',null,prettyDate(item.capturedAt)),meta=node('div','meta',[(item.lengthIn?(item.photoMeasurement?'~':'')+item.lengthIn+' in':''),(item.weightLb?item.weightLb+' lb':'')].filter(Boolean).join(' · ')||item.weather?.conditions||'Catch details');const actions=node('div','card-actions');
-    const view=node('button',null,'View'),edit=node('button',null,'Edit'),del=node('button',null,'Delete');for(const b of [view,edit,del])b.type='button';view.addEventListener('click',()=>showCatch(item));edit.addEventListener('click',()=>editCatch(item.id));del.addEventListener('click',()=>deleteCatch(item.id));actions.append(view);const spot=node('small',null,(item.favoriteSpot?'★ ':'')+(item.spotName||''));body.append(title,date,meta,spot,actions);card.append(img,body);grid.append(card);
-  }}
+let galleryFilter='',spotFilter='',galleryRevision=0;
+function groupMatch(item,group){
+ if(!group)return true;
+ if(group==='favorites')return item.favoriteCatch===true;
+ return String(item.species).toLowerCase().split(/[^a-z]+/).includes(group);
+}
+function recordLengths(list){
+ const longest=new Map();
+ for(const c of list){
+  const key=c.species.trim().toLowerCase();
+  if(Number.isFinite(c.lengthIn)&&c.lengthIn>0)longest.set(key,Math.max(longest.get(key)||0,c.lengthIn));
+ }
+ return longest;
+}
+function scenicWater(spot){
+ return /lake|reservoir|pond|bay/i.test([spot?.name,spot?.waterbody].join(' '))||spot?.targetSpecies==='bass';
+}
+function chipGroup(id,apply){
+ const host=$(id);
+ host.onclick=event=>{
+  const button=event.target.closest('button');
+  if(!button)return;
+  for(const b of host.children)b.setAttribute('aria-pressed',String(b===button));
+  apply(button.dataset.filter);
+ };
+}
+function wireRedesign(){
+ const syncHeader=()=>document.body.classList.toggle('past-cover',window.scrollY>270);
+ window.addEventListener('scroll',syncHeader,{passive:true});
+ syncHeader();
+ chipGroup('gallery-chips',value=>{
+  galleryFilter=value;
+  $('species-filter').value='';
+  if(!value)$('catch-search').value='';
+  renderGallery();
+ });
+ chipGroup('spot-chips',value=>{spotFilter=value;renderSpots();});
+ $('add-spot').onclick=()=>{
+  if(!$('spot-editor').hidden){clearSpot();return;}
+  clearSpot();openSpotEditor();
+ };
+ $('trip-tools').onclick=()=>{
+  const expanded=$('trip-panel').hidden;
+  $('trip-panel').hidden=!expanded;
+  $('trip-tools').setAttribute('aria-expanded',String(expanded));
+ };
+ $('wind-button').onclick=()=>{if(!$('home-fetch').disabled)$('home-fetch').click();};
+ $('flow-button').onclick=()=>{
+  const load=$('water-detail').querySelector('button');
+  if(load&&!load.disabled&&load.textContent==='Check water')load.click();
+  $('water-title').scrollIntoView({block:'center'});
+ };
+}
+function openSpotEditor(){
+ $('spot-editor').hidden=false;$('add-spot').textContent='Cancel';
+ $('spot-title').focus();
+}
+function toggleCatchFavorite(id){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE),q=store.get(id);
+  q.onsuccess=()=>{
+   const row=q.result;
+   if(!row){tx.abort();return;}
+   row.favoriteCatch=!row.favoriteCatch;
+   store.put(row);
+  };
+  tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);
+ });
+}
+function openPhoto(rows,index){
+ const dialog=$('photo-viewer'),img=$('viewer-image');
+ let url,start;
+ function paint(delta){
+  index=(index+delta+rows.length)%rows.length;
+  const row=rows[index];
+  if(url)URL.revokeObjectURL(url);
+  url=URL.createObjectURL(row.photo);
+  img.src=url;img.alt=row.species;
+  $('viewer-caption').textContent=row.species+' · '+shortDate(row.capturedAt)+' · '+(index+1)+' / '+rows.length;
+ }
+ $('viewer-back').onclick=()=>paint(-1);
+ $('viewer-next').onclick=()=>paint(1);
+ $('viewer-close').onclick=()=>dialog.close();
+ $('viewer-details').onclick=()=>{dialog.close();showCatch(rows[index]);};
+ dialog.onkeydown=e=>{if(e.key==='ArrowLeft')paint(-1);if(e.key==='ArrowRight')paint(1);};
+ img.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null;};
+ img.ontouchend=e=>{
+  if(!start)return;
+  const end=e.changedTouches[0],dx=end.clientX-start.clientX;
+  if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(end.clientY-start.clientY))paint(dx<0?1:-1);
+  start=null;
+ };
+ dialog.onclose=()=>{
+  URL.revokeObjectURL(url);img.removeAttribute('src');
+  dialog.onclose=dialog.onkeydown=img.ontouchstart=img.ontouchend=null;
+  for(const b of dialog.querySelectorAll('button'))b.onclick=null;
+ };
+ paint(0);dialog.showModal();
+}
+async function renderGallery(){
+ const rev=++galleryRevision,list=await getAll();if(rev!==galleryRevision)return;
+ const select=$('species-filter'),currentFilter=select.value,uniques=[...new Set(list.map(x=>x.species).filter(Boolean))].sort((a,b)=>a.localeCompare(b));select.replaceChildren(new Option('All species',''));for(const sp of uniques)select.add(new Option(sp,sp));if(uniques.includes(currentFilter))select.value=currentFilter;
+  const f=select.value.toLowerCase();const query=$('catch-search').value.trim().toLowerCase();let rows=list.filter(x=>groupMatch(x,galleryFilter)&&(!f||x.species.toLowerCase()===f)&&(!query||[x.species,x.spotName,x.lure,x.technique,x.notes].some(v=>String(v||'').toLowerCase().includes(query))));const sort=$('sort-by').value;rows.sort((a,b)=>sort==='az'?a.species.localeCompare(b.species):sort==='za'?b.species.localeCompare(a.species):sort==='oldest'?Date.parse(a.capturedAt)-Date.parse(b.capturedAt):Date.parse(b.capturedAt)-Date.parse(a.capturedAt));
+  $('filter-summary').textContent=query||f?'Filtered · '+rows.length+' results':'Search & filters';
+ const grid=$('gallery-grid');releaseGalleryUrls();grid.replaceChildren();$('gallery-empty').hidden=rows.length>0;
+  const longest=recordLengths(list);
+  for(const [i,item] of rows.entries()){
+   const card=node('article','catch-card'),view=node('button','tile'),img=node('img','photo');
+   view.type='button';view.onclick=()=>showCatch(item);
+   const url=URL.createObjectURL(item.photo);galleryUrls.push(url);img.src=url;img.alt='';img.loading='lazy';
+   const body=node('span','catch-body');
+   body.append(node('strong',null,item.species),node('small',null,shortDate(item.capturedAt)));
+   const meta=[item.lengthIn?(item.photoMeasurement?'~':'')+item.lengthIn+' in':'',item.weightLb?item.weightLb+' lb':''].filter(Boolean).join(' · ');
+   if(meta)body.append(node('small',null,meta));
+   view.append(img,body);
+   if(item.lengthIn&&longest.get(item.species.trim().toLowerCase())===item.lengthIn){
+    const badge=node('span','best','★ Personal best');
+    badge.title='Longest logged length for this species, including estimates';view.append(badge);
+   }
+   const favorite=node('button','heart',item.favoriteCatch?'♥':'♡');
+   favorite.type='button';favorite.setAttribute('aria-label','Favorite '+item.species);favorite.setAttribute('aria-pressed',String(!!item.favoriteCatch));
+   favorite.onclick=async()=>{
+    favorite.disabled=true;
+    try{await toggleCatchFavorite(item.id);await renderGallery();}
+    catch{favorite.disabled=false;notify('Could not update favorite.',true);}
+   };
+   const zoom=node('button','zoom','⤢');
+   zoom.type='button';zoom.setAttribute('aria-label','Full screen '+item.species);zoom.onclick=()=>openPhoto(rows,i);
+   card.append(view,favorite,zoom);grid.append(card);
+  }
+}
 function showCatch(item){const box=$('dialog-content');box.replaceChildren();const img=node('img');const url=URL.createObjectURL(item.photo);img.src=url;img.alt=item.species;box.append(img,node('h3',null,item.species));appendInfo(box,'Date',prettyDate(item.capturedAt));if(item.timeSource==='photo-exif')appendInfo(box,'Date source','Original photo EXIF');if(item.locationSource==='photo-exif')appendInfo(box,'GPS source','Original photo EXIF');if(item.locationSource==='manual')appendInfo(box,'GPS source','Manual coordinates');if(item.locationSource==='phone')appendInfo(box,'GPS source','Phone at time of capture');if(Number.isFinite(item.latitude)&&Number.isFinite(item.longitude)){const p=node('p');p.append(node('strong',null,'GPS: '));const a=node('a',null,`${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`);a.href=`https://www.google.com/maps?q=${encodeURIComponent(item.latitude+','+item.longitude)}`;a.target='_blank';a.rel='noopener noreferrer';p.append(a);box.append(p);}if(item.waterReading)showReading(box,item.waterReading);if(item.weather){appendInfo(box,'Weather source',item.weather.source||'Not specified');if(item.weather.historical&&item.weather.observedAt)appendInfo(box,'Historical hour',prettyDate(item.weather.observedAt));appendInfo(box,'Temperature',Number.isFinite(item.weather.temperatureF)?Math.round(item.weather.temperatureF)+' °F':null);appendInfo(box,'Surface pressure',Number.isFinite(item.weather.surfaceHpa)?(item.weather.surfaceHpa*.0295299830714).toFixed(2)+' inHg':null);appendInfo(box,'Conditions',item.weather.conditions);appendInfo(box,'Forecast',item.weather.forecast);}appendInfo(box,item.photoMeasurement?'Estimated length (photo reference)':'Length',item.lengthIn?item.lengthIn+' in':null);const measure=node('button',null,'Measure photo');measure.type='button';measure.addEventListener('click',async()=>{$('catch-dialog').close();await editCatch(item.id);openPhotoMeasurement();});box.append(measure);appendInfo(box,'Weight',item.weightLb?item.weightLb+' lb':null);appendInfo(box,'Bait / lure',item.lure);appendInfo(box,'Technique',item.technique);if(item.tripId)tripRows().then(rows=>appendInfo(box,'Trip',rows.find(t=>t.id===item.tripId)?.name));if(item.locationSource==='trip')appendInfo(box,'GPS source','Shared trip location');appendInfo(box,'Spot',item.spotName);appendInfo(box,'Favorite spot',item.favoriteSpot?'Yes':null);appendInfo(box,'Notes',item.notes);const actions=node('div','detail-actions');for(const [label,action] of [['Edit catch',()=>editCatch(item.id)],['Delete catch',()=>deleteCatch(item.id)]]){const button=node('button','button secondary',label);button.type='button';button.onclick=()=>{$('catch-dialog').close();action();};actions.append(button);}box.append(actions);if(item.aiSuggestion)appendInfo(box,'Gemini suggestion',item.aiSuggestion+' ('+(item.aiConfidence||'unknown')+' confidence)');$('catch-dialog').showModal();$('catch-dialog').addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});}
 async function editCatch(id){if(batch){notify('Finish or stop the photo batch before editing another catch.',true);return;}const item=await getOne(id);if(!item)return;cancelHistoricalPreview();editingId=id;++contextToken;draft={photoMeasurement:item.photoMeasurement||null,capturedAt:item.capturedAt,latitude:item.latitude,longitude:item.longitude,accuracy:item.accuracy,weather:item.weather,aiSuggestion:item.aiSuggestion||null,aiConfidence:item.aiConfidence||null,scientificName:item.scientificName||null,timeSource:item.timeSource||null,locationSource:item.locationSource||null};selectedMetadata=null;$('metadata-panel').hidden=true;photoBlob=item.photo;$('species').value=item.species;$('caught-at').value=nowLocal(item.capturedAt);$('length').value=item.lengthIn??'';$('weight').value=item.weightLb??'';$('lure').value=item.lure||'';$('technique').value=item.technique||'';$('save-another').hidden=true;$('notes').value=item.notes||'';$('spot-name').value=item.spotName||'';$('favorite-spot').checked=!!item.favoriteSpot;$('ai-result').hidden=!item.aiSuggestion;if(item.aiSuggestion)$('ai-result').textContent='Previous Gemini suggestion: '+item.aiSuggestion;updatePhotoPreview();updateLocationUI();$('location-section').open=true;$('details-section').open=true;$('edit-label').hidden=false;$('cancel-edit').hidden=false;$('save-btn').textContent='Update catch';tab('log');}
 async function deleteCatch(id){const item=await getOne(id);if(!item||!confirm(`Delete the ${item.species} catch from ${shortDate(item.capturedAt)}? This cannot be undone.`))return;await removeCatch(id);document.dispatchEvent(new CustomEvent('df-catches-changed',{detail:{kind:'delete',id}}));notify('Catch deleted.');await refreshStats();await renderGallery();}
@@ -1609,7 +1774,7 @@ async function openPhotoMeasurement(){
 async function init(){
  $('find-gauge').onclick=findNearbyGauges;
  try{db=await openDb();}catch(e){window.__DF_CATCH_APP_BOOT.storageError=String(e?.message||e);notify('Storage unavailable. Check private browsing settings.',true);return;}window.DistrictFlatwaterSpots={getAll:spotRows};$('choose-batch').onclick=async()=>{if(batch)return;if(!nativeBridge()?.pickPhotos){$('batch-input').click();return;}try{await startBatch(await nativeBridge().pickPhotos());}catch(e){if(!/cancel/i.test(e?.message||''))notify('Photo batch: '+e.message,true);}};$('batch-input').onchange=e=>{startBatch(Array.from(e.target.files));e.target.value='';};$('batch-skip').onclick=skipBatch;$('batch-stop').onclick=stopBatch;$('spot-save').onclick=saveSpot;$('spot-clear').onclick=clearSpot;$('spot-search').oninput=renderSpots;$('spot-phone').onclick=()=>{if(!navigator.geolocation){notify('Phone GPS unavailable.',true);return;}navigator.geolocation.getCurrentPosition(p=>{$('spot-lat').value=p.coords.latitude;$('spot-lon').value=p.coords.longitude;},e=>notify('GPS: '+e.message,true),{enableHighAccuracy:true,timeout:15000});};$('version').textContent=VERSION;resetForm();showNetwork();$('proxy-url').value=configuredProxy();for(const button of document.querySelectorAll('[data-tab]'))button.addEventListener('click',()=>tab(button.dataset.tab));$('home-log').addEventListener('click',()=>{resetForm();tab('log');});$('catch-search').addEventListener('input',renderGallery);$('new-from-gallery').addEventListener('click',()=>{resetForm();tab('log');});$('take-photo').addEventListener('click',async()=>{if(!nativeBridge()?.pickPhoto){$('camera-input').click();return;}try{await selectPhoto(await nativeBridge().pickPhoto('camera'));}catch(e){notify('Camera: '+(e?.message||String(e)),true);}});
-$('choose-photo').addEventListener('click',async()=>{if(!nativeBridge()?.pickPhoto){$('upload-input').click();return;}try{await selectPhoto(await nativeBridge().pickPhoto('gallery'));}catch(e){notify('Photo selection: '+(e?.message||String(e)),true);}});$('choose-original').addEventListener('click',async()=>{if(!nativeBridge()?.pickOriginalFile)return;try{await selectPhoto(await nativeBridge().pickOriginalFile());}catch(e){if(!/cancel/i.test(String(e?.message||e)))notify('Original photo: '+(e?.message||String(e)),true);}});$('camera-input').addEventListener('change',e=>{selectPhoto(e.target.files[0]);e.target.value='';});$('upload-input').addEventListener('change',e=>{selectPhoto(e.target.files[0]);e.target.value='';});$('historical-lookup-btn').addEventListener('click',lookupHistoricalWeather);$('historical-apply-btn').addEventListener('click',applyHistoricalWeather);$('historical-discard-btn').addEventListener('click',()=>{$('historical-status').textContent='Historical weather result discarded; no changes made.';cancelHistoricalPreview();$('historical-status').textContent='Historical weather result discarded; no changes made.';});$('caught-at').addEventListener('input',()=>{cancelHistoricalPreview();if(draft.weather){draft.weather=null;updateLocationUI();}});$('metadata-apply').addEventListener('click',applyMetadata);$('metadata-skip').addEventListener('click',()=>{$('metadata-actions').hidden=true;$('metadata-summary').textContent+=' · Kept existing values. Use Capture GPS & weather for current location.';});$('manual-gps-btn').addEventListener('click',applyManualGps);$('phone-gps-btn').addEventListener('click',()=>captureLocation(false));$('location-btn').addEventListener('click',()=>captureLocation(true));$('weather-btn').addEventListener('click',()=>fetchWeather());$('identify-btn').addEventListener('click',identify);$('measure-photo').addEventListener('click',openPhotoMeasurement);$('length').addEventListener('input',()=>{draft.photoMeasurement=null;updateMeasurementLabel();});$('save-btn').addEventListener('click',()=>saveCatch(false));$('save-another').addEventListener('click',()=>saveCatch(true));$('start-trip').addEventListener('click',startTrip);$('end-trip').addEventListener('click',endTrip);$('use-trip-context').addEventListener('click',useTripContext);$('cancel-edit').addEventListener('click',()=>{resetForm();tab('gallery');});$('species-filter').addEventListener('change',renderGallery);$('sort-by').addEventListener('change',renderGallery);$('save-proxy').addEventListener('click',saveProxy);$('protect-storage').addEventListener('click',async()=>{try{await navigator.storage?.persist?.();await storageHealth();}catch{notify('Storage protection unavailable; export a backup.',true);}});$('export-btn').addEventListener('click',exportBackup);$('import-btn').addEventListener('click',()=>$('import-file').click());$('import-file').addEventListener('change',e=>importBackup(e.target.files[0]));document.addEventListener('df-edit-catch',event=>{const id=event.detail?.id;if(typeof id==='string'&&id)editCatch(id).catch(e=>notify('Cannot open catch: '+e.message,true));});window.addEventListener('online',showNetwork);window.addEventListener('offline',showNetwork);await renderTrips();await refreshStats();await renderHome();wireFishing();window.__DF_CATCH_APP_BOOT.initialized=true;document.dispatchEvent(new Event('df-catch-ready'));if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});}
+$('choose-photo').addEventListener('click',async()=>{if(!nativeBridge()?.pickPhoto){$('upload-input').click();return;}try{await selectPhoto(await nativeBridge().pickPhoto('gallery'));}catch(e){notify('Photo selection: '+(e?.message||String(e)),true);}});$('choose-original').addEventListener('click',async()=>{if(!nativeBridge()?.pickOriginalFile)return;try{await selectPhoto(await nativeBridge().pickOriginalFile());}catch(e){if(!/cancel/i.test(String(e?.message||e)))notify('Original photo: '+(e?.message||String(e)),true);}});$('camera-input').addEventListener('change',e=>{selectPhoto(e.target.files[0]);e.target.value='';});$('upload-input').addEventListener('change',e=>{selectPhoto(e.target.files[0]);e.target.value='';});$('historical-lookup-btn').addEventListener('click',lookupHistoricalWeather);$('historical-apply-btn').addEventListener('click',applyHistoricalWeather);$('historical-discard-btn').addEventListener('click',()=>{$('historical-status').textContent='Historical weather result discarded; no changes made.';cancelHistoricalPreview();$('historical-status').textContent='Historical weather result discarded; no changes made.';});$('caught-at').addEventListener('input',()=>{cancelHistoricalPreview();if(draft.weather){draft.weather=null;updateLocationUI();}});$('metadata-apply').addEventListener('click',applyMetadata);$('metadata-skip').addEventListener('click',()=>{$('metadata-actions').hidden=true;$('metadata-summary').textContent+=' · Kept existing values. Use Capture GPS & weather for current location.';});$('manual-gps-btn').addEventListener('click',applyManualGps);$('phone-gps-btn').addEventListener('click',()=>captureLocation(false));$('location-btn').addEventListener('click',()=>captureLocation(true));$('weather-btn').addEventListener('click',()=>fetchWeather());$('identify-btn').addEventListener('click',identify);$('measure-photo').addEventListener('click',openPhotoMeasurement);$('length').addEventListener('input',()=>{draft.photoMeasurement=null;updateMeasurementLabel();});$('save-btn').addEventListener('click',()=>saveCatch(false));$('save-another').addEventListener('click',()=>saveCatch(true));$('start-trip').addEventListener('click',startTrip);$('end-trip').addEventListener('click',endTrip);$('use-trip-context').addEventListener('click',useTripContext);$('cancel-edit').addEventListener('click',()=>{resetForm();tab('gallery');});$('species-filter').addEventListener('change',renderGallery);$('sort-by').addEventListener('change',renderGallery);$('save-proxy').addEventListener('click',saveProxy);$('protect-storage').addEventListener('click',async()=>{try{await navigator.storage?.persist?.();await storageHealth();}catch{notify('Storage protection unavailable; export a backup.',true);}});$('export-btn').addEventListener('click',exportBackup);$('import-btn').addEventListener('click',()=>$('import-file').click());$('import-file').addEventListener('change',e=>importBackup(e.target.files[0]));document.addEventListener('df-edit-catch',event=>{const id=event.detail?.id;if(typeof id==='string'&&id)editCatch(id).catch(e=>notify('Cannot open catch: '+e.message,true));});window.addEventListener('online',showNetwork);window.addEventListener('offline',showNetwork);await renderTrips();await refreshStats();await renderHome();wireFishing();wireRedesign();window.__DF_CATCH_APP_BOOT.initialized=true;document.dispatchEvent(new Event('df-catch-ready'));if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 document.addEventListener('DOMContentLoaded',init);
 
 })();
