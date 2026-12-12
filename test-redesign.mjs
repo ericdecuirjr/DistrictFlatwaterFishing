@@ -8,7 +8,7 @@ const ids=[...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size);
 for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert(ids.includes(id),id);
 assert.deepEqual(ids.filter(id=>id.startsWith('tab-')),['tab-home','tab-map','tab-log','tab-gallery','tab-more']);
-for(const file of ['stream.webp','lake.webp']){
+for(const file of ['stream.webp','lake.webp','midday.webp','moonlight.webp']){
  assert(read('build-web.mjs').includes(file)&&read('sw.js').includes(file));
  assert.equal(readFileSync(file).toString('ascii',8,12),'WEBP');
 }
@@ -36,3 +36,7 @@ await ctx.toggleCatchFavorite('1');assert.equal((await get()).favoriteCatch,fals
 await assert.rejects(ctx.toggleCatchFavorite('missing'));
 db.close();
 console.log('Navigation, assets, filters, records and favorite updates passed');
+
+const scene=vm.runInNewContext('('+app.match(/function homeScene[^]+?\n}/)[0]+')');
+assert.deepEqual(Array.from({length:24},(_,i)=>scene(i)),
+ ['night','morning','midday','evening','night'].flatMap((v,i)=>Array([5,5,7,3,4][i]).fill(v)));

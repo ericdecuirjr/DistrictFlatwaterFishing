@@ -299,7 +299,7 @@ input,textarea,select{background:#fff;border-radius:9px;border-color:#c8d2ca;fon
 body[data-screen=home] .df-sticky-brand-shell{display:none}
 body[data-screen=home] main{padding-top:0}
 #screen-home .intro,.spot-cover{--art:url('./stream.webp')}
-#screen-home.lake .intro,.spot-cover.lake{--art:url('./lake.webp')}
+#screen-home[data-scene="evening"] .intro,.spot-cover.lake{--art:url('./lake.webp')}
 #screen-home .intro{
  margin-inline:clamp(-24px,-3vw,-12px);display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:25px;
  border-radius:0 0 20px 20px;min-height:clamp(265px,40vh,405px);padding:calc(15px + env(safe-area-inset-top)) 22px 52px;
@@ -435,3 +435,19 @@ body[data-screen=home].past-cover .df-sticky-brand-shell{display:block;position:
 #gallery-grid .tile:focus-visible{outline-offset:-4px}
 #gallery-grid .catch-card .tile .catch-body small{padding-right:28px}
 #screen-spots .spot-info .photo-buttons{flex-wrap:wrap}
+
+/* Local daylight artwork and journal type */
+#screen-home[data-scene="midday"] .intro{--art:url('./midday.webp')}
+#screen-home[data-scene="night"] .intro{--art:url('./moonlight.webp');background-position:center,74% center}
+.section-title h2,main h2,main .panel-heading h3,#home-water,.spot-cover h3{
+ font-family:Georgia,'Noto Serif',serif;font-weight:700;letter-spacing:-.018em;line-height:1.2
+}
+main .eyebrow,.stats span,#home-day{letter-spacing:.095em;text-transform:uppercase;font-weight:700}
+.stats strong,.weather-strip strong,.catch-body small{font-variant-numeric:tabular-nums lining-nums}
+.stats strong,.weather-strip strong{font-weight:800}
+.bottom-nav-item svg,#gallery-chips .v-icon{stroke-width:1.65}
+#tab-log:not(.active) svg{stroke:#143e33}
+#home-trip .v-icon{flex:none}
+#home-trip-label{min-width:0}
+#gallery-chips .v-icon{margin-right:4px}
+@media(max-width:400px){#gallery-chips button{padding-inline:7px}#home-trip .v-icon{display:none}}
