@@ -451,3 +451,8 @@ main .eyebrow,.stats span,#home-day{letter-spacing:.095em;text-transform:upperca
 #home-trip-label{min-width:0}
 #gallery-chips .v-icon{margin-right:4px}
 @media(max-width:400px){#gallery-chips button{padding-inline:7px}#home-trip .v-icon{display:none}}
+
+/* Automatic imports do not expose the unrelated editable catch form. */
+#screen-log.auto-importing > :not(.section-title):not(.photo-panel){display:none}
+#screen-log.auto-importing .photo-panel > :not(#batch-panel){display:none}
+#screen-log.auto-importing #batch-panel{margin:0}

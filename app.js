@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.1.1'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.2.0'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '4.1.1';
+const VERSION = '4.2.0';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -1379,12 +1379,80 @@ async function identify(){const selection=photoSelectionToken;const url=configur
     const species=String(result.species||'').trim().slice(0,100),confidence=String(result.confidence||'low'),scientific=String(result.scientificName||'').trim().slice(0,120),note=String(result.note||'').trim().slice(0,250);draft.aiSuggestion=species;draft.aiConfidence=confidence;draft.scientificName=scientific;
     const r=$('ai-result');r.hidden=false;r.textContent=`Gemini suggests: ${species||'Unable to identify'}${scientific?' ('+scientific+')':''}. Confidence: ${confidence}.${note?' '+note:''}`;if(species && species.toLowerCase()!=='unknown'&&species.toLowerCase()!=='unidentified fish')$('species').value=species;notify('Review the AI suggestion before saving.');
   }catch(e){notify('Identification failed: '+e.message,true);}finally{aiPending=false;updateIdentifyEnabled();$('identify-btn').textContent='✦ Identify with Gemini';}}
+// Auto imports use independent records, never the editable catch draft or live GPS.
+async function identifyBatchPhoto(photo){
+  const url=configuredProxy();
+  if(!url||!navigator.onLine)return {species:'Unidentified fish'};
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),30000);
+  try{
+    const imageBase64=await blobBase64(photo);
+    const response=await fetch(url.replace(/\/$/,'')+'/identify',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({mimeType:'image/jpeg',imageBase64}),signal:controller.signal
+    });
+    if(!response.ok)throw Error('Identification service unavailable');
+    const result=await response.json(),suggestion=String(result.species||'').trim().slice(0,100);
+    const known=suggestion&&!/^(unknown|unidentified fish|unable to identify|unknown fish|no fish|no fish detected)$/i.test(suggestion);
+    return {species:known?suggestion:'Unidentified fish',aiSuggestion:suggestion||null,
+      aiConfidence:['low','medium','high'].includes(result.confidence)?result.confidence:'low',
+      scientificName:known?String(result.scientificName||'').trim().slice(0,120)||null:null};
+  }catch(e){return {species:'Unidentified fish'};}
+  finally{clearTimeout(timeout);}
+}
+async function runAutomaticBatch(){
+  const job=batch;batchBusy=true;renderBatch();
+  try{
+    while(!job.stop&&job.index<job.items.length){
+      const item=job.items[job.index];renderBatch();
+      let photo,meta;
+      try{
+        const file=item.load?await item.load():item;
+        try{meta=await window.DistrictFlatwaterPhotoMetadata?.read(file);}catch{}
+        photo=await optimizePhoto(file);
+      }catch(e){job.failed++;job.items[job.index++]=null;continue;}
+      if(job.stop)break;
+      const importedAt=new Date().toISOString();
+      const validDate=typeof meta?.date?.iso==='string'&&Number.isFinite(Date.parse(meta.date.iso));
+      const gps=Number.isFinite(meta?.latitude)&&Math.abs(meta.latitude)<=90&&Number.isFinite(meta?.longitude)&&Math.abs(meta.longitude)<=180;
+      const identity=await identifyBatchPhoto(photo);
+      if(job.stop)break;
+      const record={id:job.ids[job.index],species:identity.species,photo,
+        capturedAt:validDate?meta.date.iso:importedAt,timeSource:validDate?'photo-exif':'phone',
+        latitude:gps?meta.latitude:null,longitude:gps?meta.longitude:null,
+        accuracy:null,locationSource:gps?'photo-exif':null,weather:null,
+        aiSuggestion:identity.aiSuggestion||null,aiConfidence:identity.aiConfidence||null,scientificName:identity.scientificName||null,
+        tripId:null,technique:'',lure:'',spotName:'',favoriteSpot:false,notes:'',
+        photoMeasurement:null,lengthIn:null,weightLb:null,createdAt:importedAt,updatedAt:importedAt};
+      try{await putCatch(record);}catch(e){job.storageError=true;break;}
+      job.saved++;if(record.species==='Unidentified fish')job.unidentified++;
+      job.items[job.index++]=null;
+      document.dispatchEvent(new CustomEvent('df-catches-changed',{detail:{kind:'save',id:record.id,
+        catch:{id:record.id,species:record.species,capturedAt:record.capturedAt,latitude:record.latitude,longitude:record.longitude,
+          locationSource:record.locationSource,weather:null,lure:'',spotName:'',favoriteSpot:false,updatedAt:record.updatedAt}}}));
+    }
+  }finally{
+    batch=null;batchBusy=false;resetForm(true);renderBatch();
+    try{await refreshStats();await renderTrips();}catch{}
+    tab('gallery');
+    notify(`Automatic import ${job.storageError?'stopped (storage error)':job.stop?'stopped':'complete'}: ${job.saved} saved, ${job.unidentified} unidentified, ${job.failed} unreadable. ${job.items.length-job.index} not processed.`,!!job.storageError);
+  }
+}
 let batch=null,batchBusy=false;
 function renderBatch(){
- const active=!!batch;$('batch-panel').hidden=!active;
+ const active=!!batch,automatic=!!batch?.automatic;$('batch-panel').hidden=!active;
+ $('screen-log').classList.toggle('auto-importing',automatic);
+ $('batch-automatic').disabled=active;
+ $('batch-title').textContent=automatic?'Automatically importing catches':'Review photo batch';
+ $('batch-help').textContent=automatic?'Reading original photo metadata and identifying species. Keep the app open. Stop keeps catches already saved.':'Review species and date/GPS for each photo, then save to continue. Lure and technique carry forward; GPS and species do not. Saved catches join the active trip.';
  for(const id of ['take-photo','choose-photo','choose-original','choose-batch'])$(id).disabled=active;
  $('save-another').hidden=active||!!editingId;
  for(const id of ['batch-skip','batch-stop'])$(id).disabled=batchBusy||$('save-btn').disabled;
+ $('batch-skip').hidden=automatic;
+ if(automatic){
+   $('batch-stop').disabled=!!batch.stop;
+   $('batch-status').textContent=`Photo ${Math.min(batch.index+1,batch.items.length)} of ${batch.items.length} · ${batch.saved} saved · ${batch.unidentified} unidentified · ${batch.failed} unreadable${batch.stop?' · Stopping…':''}`;
+   return;
+ }
  if(active){$('batch-status').textContent=`Photo ${batch.index+1} of ${batch.items.length}: ${batch.items[batch.index]?.name||'Catch photo'} · ${batch.saved} saved · ${batch.skipped} skipped · ${batch.failed} unreadable`;$('save-btn').textContent='Save catch & review next';}
 }
 async function startBatch(items){
@@ -1392,7 +1460,10 @@ async function startBatch(items){
  if(!items?.length)return;
  if(items.length>10){notify('Select up to 10 photos per batch.',true);return;}
  if((photoBlob||editingId)&&!confirm('Replace the current unsaved form with this photo batch? Saved catches will stay unchanged.'))return;
- resetForm(true);batch={items:Array.from(items),index:0,saved:0,skipped:0,failed:0,ids:items.map(()=>crypto.randomUUID())};await loadBatchPhoto();
+ const automatic=$('batch-automatic').checked;
+ if(automatic&&!confirm('Automatically import these photos? Optimized photos will be sent to your configured Gemini identification service when online. Missing GPS stays blank. Unidentified photos are saved for later correction.'))return;
+ resetForm(true);batch={items:Array.from(items),index:0,saved:0,skipped:0,failed:0,unidentified:0,automatic,stop:false,ids:Array.from(items,()=>crypto.randomUUID())};
+ if(automatic)await runAutomaticBatch();else await loadBatchPhoto();
 }
 async function loadBatchPhoto(){
  batchBusy=true;renderBatch();$('save-btn').disabled=true;
@@ -1406,7 +1477,7 @@ async function loadBatchPhoto(){
 }
 function finishBatch(){const result=batch;batch=null;resetForm(true);renderBatch();notify(`Batch complete: ${result.saved} saved, ${result.skipped} skipped, ${result.failed} unreadable. Saved catches are in Gallery.`);tab('gallery');}
 async function skipBatch(){if(!batch||batchBusy||$('save-btn').disabled)return;batch.skipped++;batch.items[batch.index]=null;batch.index++;await loadBatchPhoto();}
-function stopBatch(){if(!batch||batchBusy||$('save-btn').disabled)return;if(!confirm('Stop importing the remaining photos? Already saved catches will be kept; the current unsaved catch will be discarded.'))return;const saved=batch.saved;batch=null;resetForm(true);renderBatch();notify(`Import stopped. Kept ${saved} saved catches.`);tab('gallery');}
+function stopBatch(){if(batch?.automatic){if(confirm('Stop automatic import? Already saved catches will be kept.')){batch.stop=true;renderBatch();}return;}if(!batch||batchBusy||$('save-btn').disabled)return;if(!confirm('Stop importing the remaining photos? Already saved catches will be kept; the current unsaved catch will be discarded.'))return;const saved=batch.saved;batch=null;resetForm(true);renderBatch();notify(`Import stopped. Kept ${saved} saved catches.`);tab('gallery');}
 function resetForm(force=false){if(batch&&!force){notify('Finish or stop the photo batch before starting another catch.');return;}cancelHistoricalPreview();++contextToken;++photoSelectionToken;selectedMetadata=null;$('metadata-panel').hidden=true;$('choose-original').hidden=true;editingId=null;draft=emptyDraft();photoBlob=null;updatePhotoPreview();$('species').value='';$('length').value='';$('weight').value='';$('lure').value='';$('notes').value='';$('location-section').open=false;$('details-section').open=false;$('spot-name').value='';$('favorite-spot').checked=false;$('caught-at').value=nowLocal(draft.capturedAt);$('ai-result').hidden=true;$('edit-label').hidden=true;$('cancel-edit').hidden=true;$('save-btn').textContent='Save catch';$('save-another').hidden=false;fillTackle();applyRig();updateLocationUI();}
 function reconcileEnteredGpsBeforeSave(){
   const latitude=$('gps-latitude').value.trim(),longitude=$('gps-longitude').value.trim();
@@ -1425,7 +1496,7 @@ function reconcileEnteredGpsBeforeSave(){
   if(draft.latitude===coords.latitude&&draft.longitude===coords.longitude)return true;
   return applyManualGps();
 }
-async function saveCatch(logAnother=false){if(batchBusy||$('save-btn').disabled)return;const species=$('species').value.trim();const iso=localToIso($('caught-at').value);if(!photoBlob){notify('Add a catch photo first.',true);return;}if(!species){notify('Enter or confirm the fish species.',true);$('species').focus();return;}if(!iso){notify('Enter a valid catch date/time.',true);return;}
+async function saveCatch(logAnother=false){if(batch?.automatic||batchBusy||$('save-btn').disabled)return;const species=$('species').value.trim();const iso=localToIso($('caught-at').value);if(!photoBlob){notify('Add a catch photo first.',true);return;}if(!species){notify('Enter or confirm the fish species.',true);$('species').focus();return;}if(!iso){notify('Enter a valid catch date/time.',true);return;}
   if(!reconcileEnteredGpsBeforeSave())return;
   const length=$('length').value.trim(),weight=$('weight').value.trim();if((length&&(!Number.isFinite(+length)||+length<=0||+length>200))||(weight&&(!Number.isFinite(+weight)||+weight<=0||+weight>2000))){notify('Check the length or weight values.',true);return;}
   $('save-btn').disabled=true;$('save-another').disabled=true;try{const old=editingId?await getOne(editingId):null;const record={...old,id:editingId||(batch?batch.ids[batch.index]:null)||(typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')),species,tripId:old?.tripId||(!old&&activeTrip&&!currentRig(activeTrip).paused?activeTrip.id:null)||null,technique:$('technique').value.trim(),spotName:$('spot-name').value.trim(),favoriteSpot:$('favorite-spot').checked,capturedAt:iso,photo:photoBlob,latitude:draft.latitude,longitude:draft.longitude,accuracy:draft.accuracy,weather:draft.weather,aiSuggestion:draft.aiSuggestion,aiConfidence:draft.aiConfidence,scientificName:draft.scientificName,timeSource:draft.timeSource||null,locationSource:draft.locationSource||null,photoMeasurement:draft.photoMeasurement||null,lengthIn:length?Number(length):null,weightLb:weight?Number(weight):null,lure:$('lure').value.trim(),notes:$('notes').value.trim(),createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
