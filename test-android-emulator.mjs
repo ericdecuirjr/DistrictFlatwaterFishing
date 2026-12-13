@@ -27,7 +27,7 @@ try{
   if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;
  };
  await until('App boot',()=>evaluate('window.__DF_CATCH_APP_BOOT?.initialized===true'));
- assert.equal(await evaluate('window.__DF_CATCH_APP_BOOT.version'),'4.1.1');
+ assert.equal(await evaluate('window.__DF_CATCH_APP_BOOT.version'),'4.2.0');
  assert.equal(await evaluate("window.Capacitor.getPlatform()"),'android');
  assert.equal(await evaluate("window.Capacitor.isPluginAvailable('FishingRoute')"),true);
  assert.equal(await evaluate("window.Capacitor.isPluginAvailable('DistrictPhotoImport')"),true);

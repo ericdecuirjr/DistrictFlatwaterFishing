@@ -29,6 +29,7 @@ try {
 
  const assert=(v,m)=>{if(!v)throw Error(m);};
  await click('#tab-log');
+ await evaluate("document.querySelector('#batch-automatic').checked=false");
  const choose=async broken=>{await evaluate(`(async()=>{const c=document.createElement('canvas');c.width=400;c.height=200;const blob=await new Promise(r=>c.toBlob(r,'image/png'));const dt=new DataTransfer();for(let i=0;i<4;i++)dt.items.add(new File([${broken}?i===2?'invalid':blob:blob],'photo-'+i+'.png',{type:'image/png'}));const e=document.querySelector('#batch-input');e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));})()`);await wait("document.querySelector('#batch-status').textContent.includes('Photo 1 of 4')&&!document.querySelector('#save-btn').disabled");};
  await choose(true);
  await click('#save-btn');assert(await evaluate("!document.querySelector('#batch-panel').hidden&&document.querySelector('#batch-status').textContent.includes('Photo 1')"),'Missing species must not advance');
@@ -45,5 +46,30 @@ try {
  await evaluate('window.confirm=()=>false');await click('#batch-stop');assert(await evaluate("!document.querySelector('#batch-panel').hidden"),'Cancel stop keeps queue');await evaluate('window.confirm=()=>true');await click('#batch-stop');await wait("document.querySelector('#batch-panel').hidden");
  rows=await records();assert(rows.length===3,'Stopping keeps committed catches only');
  await send('Page.reload');await wait('window.__DF_CATCH_APP_BOOT?.initialized');assert((await records()).length===3,'Saved batch catches survive reopening');
+ // Automatic import: original and partial EXIF, absent metadata, AI failure, unreadable photo.
+ await click('#tab-log');
+ await evaluate(`(async()=>{
+   document.querySelector('#batch-automatic').checked=true;window.confirm=()=>true;
+   localStorage.setItem('df-gemini-proxy','https://batch-test.invalid');
+   const originalFetch=window.fetch;let calls=0;
+   window.fetch=(url,options)=>String(url).startsWith('https://batch-test.invalid')?
+     Promise.resolve(++calls===4?new Response('{}',{status:503}):new Response(JSON.stringify({species:'Rainbow trout',confidence:'high',scientificName:'Oncorhynchus mykiss'}),{status:200})):originalFetch(url,options);
+   const c=document.createElement('canvas');c.width=200;c.height=100;
+   const blob=await new Promise(r=>c.toBlob(r,'image/png'));
+   const dt=new DataTransfer();for(let i=0;i<5;i++)dt.items.add(new File([i===4?'broken':blob],'auto-'+i+'.png',{type:'image/png'}));
+   const reader=window.DistrictFlatwaterPhotoMetadata,read=reader.read;
+   reader.read=f=>f.name==='auto-0.png'?Promise.resolve({date:{iso:'2020-06-01T12:34:56.000Z'},latitude:39.2,longitude:-77.4}):
+     f.name==='auto-1.png'?Promise.resolve({latitude:0,longitude:0}):
+     f.name==='auto-2.png'?Promise.resolve({date:{iso:'2021-07-02T10:00:00.000Z'}}):read(f);
+   const e=document.querySelector('#batch-input');e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));
+ })()`);
+ await wait("document.querySelector('#batch-panel').hidden&&!document.querySelector('#screen-gallery').hidden&&document.querySelector('#toast').textContent.includes('4 saved')");
+ const autoRows=await evaluate(`new Promise(resolve=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,q=d.transaction('catches').objectStore('catches').getAll();q.onsuccess=()=>{resolve(q.result.map(({photo,...c})=>c));d.close()}}})`);
+ assert(autoRows.length===7,'Automatic batch saves four readable photos without touching previous catches');
+ assert(autoRows.some(c=>c.capturedAt==='2020-06-01T12:34:56.000Z'&&c.latitude===39.2&&c.longitude===-77.4&&c.species==='Rainbow trout'&&c.timeSource==='photo-exif'),'Original EXIF date, GPS and AI species');
+ assert(autoRows.some(c=>c.latitude===0&&c.longitude===0&&c.timeSource==='phone'),'GPS-only preserves valid zero coordinates');
+ assert(autoRows.some(c=>c.capturedAt==='2021-07-02T10:00:00.000Z'&&c.latitude===null&&c.longitude===null),'Date-only preserves date and blank GPS');
+ assert(autoRows.some(c=>c.species==='Unidentified fish'&&c.latitude===null&&c.longitude===null&&c.timeSource==='phone'&&Math.abs(Date.now()-Date.parse(c.capturedAt))<120000),'AI failure saves with current date and blank GPS');
+ await send('Page.reload');await wait('window.__DF_CATCH_APP_BOOT?.initialized');assert((await records()).length===7,'Automatic catches persist after reopening');
  assert(!errors.length,errors.join('; '));console.log('Batch selection/review, required fields, duplicate save protection, skip, unreadable recovery, GPS isolation, stop/cancel and persistence passed');
 }finally{clearTimeout(timer);ws?.close();chrome?.kill();server.close();}
