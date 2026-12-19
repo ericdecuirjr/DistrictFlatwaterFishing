@@ -37,6 +37,10 @@ public class RoutePlugin extends Plugin {
         getActivity().runOnUiThread(()->{
             if (!RouteService.active.isEmpty()) {call.reject("A route is already recording.");return;}
             if (!getActivity().getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) {call.reject("Open the app to start recording.");return;}
+            try {
+                if (!RouteService.notificationsAllowed(getContext())) {call.reject("Enable Fishing route notifications in Android settings before recording.");return;}
+                if (!RouteService.gpsAllowed(getContext())) {call.reject("Turn on precise GPS before recording.");return;}
+            } catch (RuntimeException ex) {call.reject("Check GPS and notification settings before recording.");return;}
             RouteService.active=id;
             RouteService.problem="";
             RouteService.saver=Boolean.TRUE.equals(call.getBoolean("saver"));

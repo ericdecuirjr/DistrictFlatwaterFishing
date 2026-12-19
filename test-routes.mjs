@@ -56,4 +56,14 @@ try{
  assert.equal(readFileSync(join(pkg,'MainActivity.java'),'utf8').match(/registerPlugin\(RoutePlugin.class\)/g).length,1);
  for(const name of ['RoutePlugin','RouteService'])assert.equal(readFileSync(join(pkg,name+'.java'),'utf8'),readFileSync('native/'+name+'.java','utf8'));
 }finally{rmSync(root,{recursive:true,force:true});}
+const service=readFileSync('native/RouteService.java','utf8');
+assert(service.includes('.setDeleteIntent(dismiss)'),'route notification needs a dismissal action');
+assert(service.includes('segment.equals(intent.getStringExtra("session"))'),'old notification actions cannot end a different session');
+assert(service.includes('controls.removeCallbacks(checkNotice)'),'notification watcher is removed on shutdown');
+assert(service.includes('getActiveNotifications()'),'check actual notification visibility, not only channel existence');
+const plugin=readFileSync('native/RoutePlugin.java','utf8');
+assert(plugin.indexOf('RouteService.notificationsAllowed')<plugin.indexOf('startForegroundService'));
+assert(plugin.indexOf('RouteService.gpsAllowed')<plugin.indexOf('startForegroundService'));
+const workflow=readFileSync('.github/workflows/android-fishing-apk.yml','utf8');
+assert(workflow.indexOf('prepareRoutes()')>0&&workflow.indexOf('prepareRoutes()')<workflow.indexOf('assembleDebug'),'register native route service before debug build');
 console.log('Route filtering, distance, segments, restore validation, interrupted sync and Android preparation passed');
