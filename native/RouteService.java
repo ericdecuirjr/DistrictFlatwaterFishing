@@ -147,6 +147,8 @@ public final class RouteService extends Service implements LocationListener {
                 .setData(sessionUri).putExtra("session",segment),pendingFlags);
             Notification.Builder builder = Build.VERSION.SDK_INT >= 26 ?
                 new Notification.Builder(this,CHANNEL) : new Notification.Builder(this);
+            if (Build.VERSION.SDK_INT >= 31)
+                builder.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE);
             Notification note = builder.setSmallIcon(android.R.drawable.ic_menu_mylocation)
                 .setContentTitle("Fishing route recording")
                 .setContentText(saver ? "Battery saver · GPS active" : "Standard · GPS active")

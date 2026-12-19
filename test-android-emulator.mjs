@@ -119,6 +119,8 @@ try{
   adb('shell','pm','grant',pkg,perm(p));
  }
  console.log('PASS: denied notification and precise location permissions prevent route recording');
+ // Seed a nearby synthetic position before starting, avoiding an impossible jump from the AVD default.
+ inject(38.9999,-76.9999);await sleep(1200);
  await startRoute(trip);
  await sleep(2500);inject(39.0000,-77.0000);
  await until('First fix saved while awake',async()=>hasFix(await readRoute(trip),39,-77));
