@@ -38,8 +38,9 @@
       <div class="weather-strip">
         <button disabled type="button" id="wind-button" aria-label="Check weather forecast"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M2 8h11a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M2 16h10a3 3 0 1 1-3 3"/></svg>Wind<strong id="wind-val">—</strong></button>
         <div><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M3 18a10 10 0 1 1 18 0zM12 15l5-6M6 12h1M12 6v1"/></svg>Pressure<strong id="pressure-val">—</strong></div>
-        <button disabled type="button" id="flow-button" aria-label="Check USGS flow"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M2 7q3-3 6 0t6 0t7 0M2 12q3-3 6 0t6 0t7 0M2 17q3-3 6 0t6 0t7 0"/></svg>Flow<strong id="flow-val">—</strong></button>
+        <button disabled type="button" id="flow-button" aria-labelledby="flow-label flow-val"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M2 7q3-3 6 0t6 0t7 0M2 12q3-3 6 0t6 0t7 0M2 17q3-3 6 0t6 0t7 0"/></svg><span id="flow-label">Flow</span><strong id="flow-val">—</strong></button>
       </div>
+      <button id="tide-strip" type="button" hidden></button>
       <div class="home-shortcuts">
         <button id="home-trip" class="button primary" type="button"><svg class="v-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 21 14 5q5-6 7 1v8q0 4-4 2l-1-2M9 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><span id="home-trip-label">Start fishing →</span></button>
         <button id="home-log" class="button secondary" type="button"><svg viewBox="0 0 24 24" class="v-icon" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0"/></svg>Log catch</button>
@@ -63,7 +64,7 @@
         <div id="home-pattern" aria-live="polite"></div>
       </section>
       <section class="panel hydro" aria-labelledby="water-title">
-        <div class="eyebrow">USGS · WATER CONDITIONS</div>
+        <div class="eyebrow">WATER CONDITIONS</div>
         <h2 id="water-title">On the water</h2>
         <div id="water-detail"></div>
         <div id="water-compare"></div>
@@ -87,7 +88,7 @@
             <div><label for="trip-target">Target species</label><input id="trip-target" maxlength="80" placeholder="e.g. Trout"/></div>
             <div><label for="trip-first">Starting lure or fly</label><input id="trip-first" maxlength="120" placeholder="Optional"/></div>
           </div>
-          <p class="helper">A linked spot uses rounded coordinates for Open-Meteo and its station number for USGS. Readings update every 30 minutes while open. Route recording is off by default.</p>
+          <p class="helper">A linked spot uses rounded coordinates for Open-Meteo and station numbers for USGS and NOAA. Readings update every 30 minutes while open. Route recording is off by default.</p>
           <button id="start-trip" class="button primary" type="button">Start fishing</button>
         </div>
         <div id="trip-live" hidden>
@@ -243,13 +244,16 @@
     <button id="spot-phone" class="button ghost" type="button">Use phone GPS</button>
     <p class="helper">Enter both coordinates to show a fishing spot on the map.</p>
     <details class="form-section" id="gauge-settings">
-      <summary>USGS water conditions <small>Station and preferred flow</small></summary>
-      <p class="helper">Search sends an approximate area around your fishing or trailhead coordinates to USGS. Check the river name and station page before choosing. Nearby stations may be inactive or on another stream.</p>
+      <summary>Water conditions <small>USGS gauge and NOAA tides</small></summary>
+      <p class="helper">Search sends an approximate area around your fishing or trailhead coordinates to USGS. Search covers stream gauges. For coastal stations, enter the number below. Nearby stations may be inactive or on another stream.</p>
       <button type="button" class="button secondary" id="find-gauge">Find nearby gauges</button>
       <div id="gauge-results" aria-live="polite"></div>
       <label for="gauge-id">USGS station number or link</label>
       <input id="gauge-id" placeholder="01646500" maxlength="2048" autocomplete="off"/>
-      <p class="helper">Leave blank to use a recognized USGS link from Trip plan.</p>
+      <p class="helper">Leave blank to use a recognized USGS link from Trip plan. Salinity appears in parts per thousand (ppt) where available.</p>
+      <label for="tide-id">NOAA tide station (optional)</label>
+      <input id="tide-id" inputmode="numeric" placeholder="7-digit station ID" maxlength="12" autocomplete="off"/>
+      <p class="helper">For Cypremort Point, enter USGS 07387040 above and leave this field blank to use NOAA 8765251 automatically. For other waters, <a href="https://tidesandcurrents.noaa.gov/noaatidepredictions.html" rel="noopener noreferrer" target="_blank">find a NOAA station</a>. Predictions use the station number and dates only.</p>
       <label for="gauge-role">Station relationship</label>
       <select id="gauge-role"><option value="unknown">Unconfirmed</option><option value="direct">Same reach</option><option value="proxy">Proxy · nearby water</option></select>
       <div class="two-col"><div><label for="flow-min">Min flow (cfs)</label><input id="flow-min" type="number" min="0" step="any"/></div>
