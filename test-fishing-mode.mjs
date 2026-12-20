@@ -45,7 +45,7 @@ const [saved]=await ctx.tripRows();
 assert.equal(saved.rating,'5');assert.equal(saved.notes,'Good day');
 assert.equal(await ctx.changeTrip('deleted',()=>{}),undefined);
 ctx.spotRows=async()=>[{id:'s',latitude:39.1234,longitude:-77.1234}];
-ctx.station=()=>null;
+load('// USGS station assignments','function validateSpot(');
 let requests=0;
 ctx.fetch=async url=>{
  requests++;
@@ -62,5 +62,17 @@ await ctx.snapshot(updated,'End');
 const [final]=await ctx.tripRows();
 assert.match(final.snapshots[1].text,/unavailable/);
 assert.equal(final.rating,'5');
+ctx.spotRows=async()=>[{id:'s',gauge:{id:'07387040',role:'direct'}}];
+ctx.fetch=async url=>{
+ const u=new URL(url);
+ if(u.hostname==='api.tidesandcurrents.noaa.gov'){
+  const predictions=[-2,4].map((h,i)=>({type:i?'H':'L',v:i?'1.2':'-0.25',t:new Date(Date.now()+h*3600000).toISOString().slice(0,16).replace('T',' ')}));
+  return {ok:true,json:async()=>({predictions})};
+ }
+ const properties={monitoring_location_id:'USGS-07387040',time:new Date(Date.now()-60000).toISOString(),parameter_code:'00480',unit_of_measure:'ppt',value:'3'};
+ return {ok:true,json:async()=>({features:[{properties}]})};
+};
+await ctx.snapshot(final,'End');
+assert.match((await ctx.tripRows())[0].snapshots.at(-1).text,/Salinity 3 ppt.*NOAA 8765251 predicted tide .*Rising/);
 db.close();
 console.log('Fishing mode timing, reports, legacy records, atomic updates and snapshots passed');

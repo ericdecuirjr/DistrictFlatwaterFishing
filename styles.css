@@ -456,3 +456,8 @@ main .eyebrow,.stats span,#home-day{letter-spacing:.095em;text-transform:upperca
 #screen-log.auto-importing > :not(.section-title):not(.photo-panel){display:none}
 #screen-log.auto-importing .photo-panel > :not(#batch-panel){display:none}
 #screen-log.auto-importing #batch-panel{margin:0}
+
+#tide-strip{width:100%;margin:8px 0 0;padding:11px 12px;border:1px solid #c5e1df;border-radius:12px;background:#edf7f6;color:#155c67;font-size:.82rem;line-height:1.45;font-weight:700}
+.tide-forecast{border-bottom:1px solid var(--rule);padding-bottom:12px;margin-bottom:10px}
+.tide-forecast .forecast-grid{margin:6px 0 10px}
+.tide-forecast .forecast-grid small{margin-top:4px}

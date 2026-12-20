@@ -46,7 +46,7 @@ console.log('Water checks passed');
 const detail={textContent:'Check water'},compare={replaceChildren(){this.cleared=true;}};
 let release;
 const pending=new Promise(resolve=>{release=resolve;});
-const controls={'water-detail':detail,'water-compare':compare,'home-recent':{},
+const controls={'tide-strip':{},'water-detail':detail,'water-compare':compare,'home-recent':{},
  'home-water':{},'home-target':{},'home-fetch':{},'wind-button':{},'flow-button':{},
  'wind-val':{},'pressure-val':{},'flow-val':{},sky:{},'window-pick':{},
  'home-weather':{replaceChildren(){}}};
@@ -62,3 +62,57 @@ release([]);
 await loading;
 assert.equal(detail.textContent,'Fresh controls');
 console.log('Previous gauge controls retired before asynchronous Home refresh');
+
+// Coastal observations and astronomical predictions are separate sources.
+const coast={name:'Vermilion Bay',gauge:{id:'07387040',min:null,max:null,role:'direct'}};
+const {tideStation,tideReading,tideWindow,validTideReading,validTideId}=context;
+assert.equal(tideStation(coast),'8765251');
+assert.equal(tideStation({plan:{gaugeUrl:'https://waterdata.usgs.gov/monitoring-location/USGS-07387040/'}}),'8765251');
+assert.equal(tideStation({...coast,tideId:'8761234'}),'8761234');
+assert.equal(tideStation(spot),'');
+assert(!validTideId('1234567&product=water_level'));
+const salt={...sample,monitoring_location_id:'USGS-07387040',parameter_code:'00480',unit_of_measure:'ppt',value:'0'};
+assert.equal(observation(salt).v,0);
+for(const invalid of [{value:'-1'},{value:''},{unit_of_measure:'mg/L'},{parameter_code:'00095'}])
+ assert.equal(observation({...salt,...invalid}),undefined);
+const predictions=[
+ {t:'2026-06-15 16:30',v:'1.25',type:'H'},
+ {t:'2026-06-15 06:05',v:'-0.2',type:'L'},
+ {t:'2026-06-16 01:30',v:'0.11',type:'L'},
+ {t:'2026-06-15 13:00',v:null,type:'H'},
+ {t:'2026-06-15 13:00',v:'1',type:'X'}
+];
+let noaa=0;
+context.fetch=async url=>{
+ const u=new URL(url),q=u.searchParams;
+ if(u.hostname==='api.waterdata.usgs.gov')return response([salt]);
+ assert.equal(u.hostname,'api.tidesandcurrents.noaa.gov');
+ noaa++;
+ for(const [k,v] of Object.entries({station:'8765251',product:'predictions',datum:'MLLW',interval:'hilo',time_zone:'gmt',units:'english',begin_date:'20260614',end_date:'20260617'}))assert.equal(q.get(k),v);
+ return {ok:true,json:async()=>({predictions})};
+};
+const tide=await tideReading(coast,now);
+assert(validTideReading(tide));
+assert(!validTideReading({...tide,next:{...tide.next,t:NaN}}));
+assert.equal(tide.next.t,Date.UTC(2026,5,15,16,30));
+assert.equal(tide.phase,'Rising');
+assert.equal((await tideReading(coast,tide.next.t)).phase,'High');
+assert.equal((await tideReading(coast,tide.next.t+60000)).phase,'Falling');
+assert.equal(noaa,1);
+assert.throws(()=>tideWindow([],now));
+assert.equal(tideWindow([tide.next],now).phase,'');
+context.spotRows=async()=>[coast];
+existing={...catchRow,spotName:coast.name};
+await attachWater(existing);
+assert.equal(saved.waterReading.values['00480'].v,0);
+assert.equal(saved.tideReading.phase,'Rising');
+assert(validReading(saved.waterReading));
+assert(validTideReading(saved.tideReading));
+context.fetch=async()=>({ok:false,status:503});
+await assert.rejects(tideReading({tideId:'8761234'},now),/503/);
+context.spotRows=async()=>[{...coast,tideId:'8761234'}];
+existing={...catchRow,spotName:coast.name};
+await attachWater(existing);
+assert.equal(saved.waterReading.values['00480'].v,0);
+assert.equal(saved.tideReading,undefined);
+console.log('Coastal gauge, salinity units, prediction windows, catch storage and independent outages passed');

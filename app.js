@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.2.1'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.3.0'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '4.2.1';
+const VERSION = '4.3.0';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -192,7 +192,7 @@ function spotLinkUrl(value,label){
 
 // USGS station assignments and observations. Keep station numbers as strings.
 const hourMs=3600000,dayMs=24*hourMs;
-const metrics={'00060':['Flow','cfs'],'00065':['Gauge height','ft'],'00010':['Water temperature','°F']};
+const metrics={'00060':['Flow','cfs'],'00065':['Gauge height','ft'],'00010':['Water temperature','°F'],'00480':['Salinity','ppt']};
 const roles={unknown:'Unconfirmed',direct:'Same reach',proxy:'Proxy gauge'};
 function gaugeNumber(input){
  let value=String(input||'').trim();
@@ -238,7 +238,112 @@ function fillGauge(s){
  $('gauge-role').value=s.gauge?.role||'unknown';
  $('flow-min').value=s.gauge?.min??'';
  $('flow-max').value=s.gauge?.max??'';
- $('gauge-settings').open=Boolean(s.gauge);
+ $('tide-id').value=s.tideId||'';
+ $('gauge-settings').open=Boolean(s.gauge||tideStation(s));
+}
+// NOAA high/low predictions use MLLW, independent of the USGS gauge datum.
+// Only pair a known station. Nearby waters can have very different tides.
+function tideStation(s){
+ return s?.tideId||(station(s)==='07387040'?'8765251':'');
+}
+function validTideId(id){return typeof id==='string'&&/^\d{7}$/.test(id);}
+function tideName(id){return id==='8765251'?'Cypremort Point · '+id:id;}
+const tideCache=new Map();
+async function tideEvents(id,at){
+ if(!validTideId(id))throw Error('Invalid NOAA station');
+ const date=t=>new Date(t).toISOString().slice(0,10).replaceAll('-','');
+ const key=id+'/'+date(at);
+ if(tideCache.has(key))return tideCache.get(key);
+ const params=new URLSearchParams({product:'predictions',application:'DistrictFlatwaterFishing',
+  station:id,begin_date:date(at-dayMs),end_date:date(at+2*dayMs),
+  datum:'MLLW',time_zone:'gmt',units:'english',interval:'hilo',format:'json'});
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
+ const request=(async()=>{
+  const response=await fetch('https://api.tidesandcurrents.noaa.gov/api/prod/datagetter?'+params,
+   {signal:ctrl.signal,credentials:'omit'});
+  if(!response.ok)throw Error('NOAA '+response.status);
+  const {predictions}=await response.json();
+  if(!Array.isArray(predictions))throw Error('Missing tide predictions');
+  const rows=[];
+  for(const p of predictions){
+   if(!['H','L'].includes(p?.type)||!/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(p.t)||!String(p.v??'').trim())continue;
+   const t=Date.parse(p.t.replace(' ','T')+':00Z'),v=Number(p.v);
+   if(Number.isFinite(t)&&Number.isFinite(v)&&Math.abs(v)<100)rows.push({t,v,type:p.type});
+  }
+  if(!rows.length)throw Error('No valid predictions');
+  return rows.sort((a,b)=>a.t-b.t);
+ })();
+ if(tideCache.size>=20)tideCache.delete(tideCache.keys().next().value);
+ tideCache.set(key,request);
+ try{return await request;}
+ catch(e){if(tideCache.get(key)===request)tideCache.delete(key);throw e;}
+ finally{clearTimeout(timer);}
+}
+function tideWindow(rows,at){
+ const i=rows.findIndex(r=>r.t>at);
+ if(i<0||rows[i].t-at>dayMs)throw Error('No upcoming tide');
+ const previous=rows[i-1],next=rows[i];
+ let phase='';
+ if(previous&&previous.type!==next.type&&next.t-previous.t<=dayMs){
+  if(previous.t===at)phase=previous.type==='H'?'High':'Low';
+  else if(next.type==='H'&&previous.v<next.v)phase='Rising';
+  else if(next.type==='L'&&previous.v>next.v)phase='Falling';
+ }
+ return {phase,next,following:rows[i+1]};
+}
+function tideTime(event){
+ return new Date(event.t).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
+}
+function tideKind(event){return event.type==='H'?'High':'Low';}
+function tideText({phase,next}){
+ return (phase?phase+' · ':'')+'Next '+tideKind(next).toLowerCase()+' '+tideTime(next)+' · '+waterNum(next.v)+' ft MLLW';
+}
+async function tideReading(s,at){
+ const id=tideStation(s);
+ if(!id)return;
+ const {phase,next}=tideWindow(await tideEvents(id,at),at);
+ return {id,phase,next};
+}
+function validTideReading(r){
+ const e=r?.next;
+ return validTideId(r?.id)&&['','Rising','Falling','High','Low'].includes(r.phase)&&
+  ['H','L'].includes(e?.type)&&Number.isFinite(e.t)&&Math.abs(e.t)<8640000000000000&&Number.isFinite(e.v)&&Math.abs(e.v)<100;
+}
+let tideTimer;
+function mountTides(detail,id){
+ clearTimeout(tideTimer);
+ const strip=$('tide-strip');
+ strip.hidden=!id;
+ if(!id)return;
+ const section=node('div','tide-forecast'),body=node('div');
+ section.append(node('h3',null,'Predicted tides'));
+ appendSpotLink(section,'NOAA · '+tideName(id),'https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id='+id);
+ section.append(body);
+ detail.append(section);
+ strip.onclick=()=>section.scrollIntoView({block:'center'});
+ async function refresh(){
+  body.textContent=strip.textContent='Checking NOAA tides…';
+  try{
+   const events=await tideEvents(id,Date.now());
+   if(!section.isConnected)return;
+   const {phase,next,following}=tideWindow(events,Date.now());
+   if(!$('check-usgs'))$('flow-val').textContent=phase||'See below';
+   strip.textContent='Predicted tide · '+(phase?phase.toLowerCase()+' · ':'')+tideKind(next).toLowerCase()+' '+tideTime(next);
+   const grid=node('div','forecast-grid');
+   for(const event of [next,following].filter(Boolean)){
+    const cell=node('div',null,(event===next?'Next · ':'')+tideKind(event)+' tide');
+    cell.append(node('strong',null,waterNum(event.v)+' ft'),node('small',null,tideTime(event)));
+    grid.append(cell);
+   }
+   body.replaceChildren(grid,node('small',null,'Heights above mean lower low water (MLLW). USGS gauge height uses a separate reference. Wind can change actual levels.'));
+   tideTimer=setTimeout(refresh,Math.max(1000,next.t-Date.now()+1000));
+  }catch{
+   if(!section.isConnected)return;
+   strip.textContent='Predicted tides unavailable · See details';
+   body.replaceChildren(node('p',null,'NOAA predictions unavailable. Check the station and connection.'),waterButton('Retry tides',refresh));
+  }
+ }
+ refresh();
 }
 const waterApi='https://api.waterdata.usgs.gov/ogcapi/v1/collections/';
 async function usgs(collection,params){
@@ -311,6 +416,7 @@ function observation(p){
  if(typeof code!=='string'||!Object.hasOwn(metrics,code)||!Number.isFinite(t)||!String(p.value??'').trim()||!Number.isFinite(v)||v<=-9999)return;
  const unit=String(p.unit_of_measure||'').toLowerCase().replaceAll(' ','');
  if(code==='00060'&&!['ft3/s','ft^3/s','ft³/s','cfs'].includes(unit))return;
+ if(code==='00480'&&(v<0||!['ppt','ppth','pth','partsperthousand','‰'].includes(unit)))return;
  if(code==='00065'&&unit!=='ft')return;
  if(code==='00010'&&!['degc','°c','degf','°f'].includes(unit))return;
  return {t,v:code==='00010'&&unit.endsWith('c')?v*1.8+32:v};
@@ -323,7 +429,7 @@ async function series(id,days,code='',at=null){
  if(cached&&Date.now()-cached.time<300000)return cached.promise;
  const iso=t=>new Date(t).toISOString().split('.')[0]+'Z';
  const promise=usgs('continuous',{monitoring_location_id:'USGS-'+id,...(code?{parameter_code:code}:{}),datetime:iso(start)+'/'+iso(end)}).then(features=>{
-  const result={'00060':[],'00065':[],'00010':[]};
+  const result=Object.fromEntries(Object.keys(metrics).map(k=>[k,[]]));
   for(const {properties:p} of features){
    if(p.monitoring_location_id!=='USGS-'+id)continue;
    const reading=observation(p);
@@ -354,13 +460,22 @@ function waterSummary(host,s,data,compact=false){
  const rows=data['00060'],flow=rows.at(-1),status=rating(s,flow);
  const grid=node('div','forecast-grid');
  for(const [key,[label,unit]] of Object.entries(metrics)){
-  if(compact&&key!=='00060')continue;
+  if(key==='00480'&&!data[key].length&&!tideStation(s))continue;
+  if(!flow&&key==='00060'&&(data['00480'].length||data['00065'].length||tideStation(s)))continue;
+  if(compact&&key!=='00480'&&key!==(flow?'00060':'00065'))continue;
   const last=data[key].at(-1),cell=node('div',null,label);
   cell.append(node('strong',null,last?waterNum(last.v)+' '+unit:'Unavailable'));
   if(last)cell.append(node('small',null,(Date.now()-last.t>2*hourMs?'Stale · ':'')+new Date(last.t).toLocaleString()));
   grid.append(cell);
  }
- host.append(grid,node('span','gauge-rating '+status.toLowerCase(),status));
+ host.append(grid);
+ if(!flow){
+  const levels=data['00065'],delta=flowChange(levels,3);
+  if(delta!=null&&Date.now()-levels.at(-1).t<=2*hourMs)
+   host.append(node('p',null,'Observed gauge change · '+(delta>0?'+':'')+waterNum(delta)+' ft in 3h'));
+  return;
+ }
+ host.append(node('span','gauge-rating '+status.toLowerCase(),status));
  const delta=flowChange(rows,24),recent=flowChange(rows,3);
  const trend=recent==null||Date.now()-flow.t>2*hourMs?'Unknown':Math.abs(recent)<=Math.abs(flow.v)*.02?'Stable':recent>0?'Rising':'Falling';
  host.append(node('p',null,'3h trend · '+trend+'   /   24h change · '+(delta==null?'Unknown':(delta>0?'+':'')+waterNum(delta)+' cfs')));
@@ -391,6 +506,7 @@ function waterChart(host,s,initial){
  metric.setAttribute('aria-label','Water measurement');
  period.setAttribute('aria-label','Chart period');
  for(const [k,[label]] of Object.entries(metrics))metric.add(new Option(label,k));
+ if(!initial['00060'].length)metric.value=initial['00480'].length?'00480':initial['00065'].length?'00065':'00010';
  for(const d of [1,7,30])period.add(new Option(d===1?'24 hours':d+' days',String(d)));
  const controls=node('div','two-col');controls.append(metric,period);
  host.append(node('h3',null,'Gauge history'),controls,plot);
@@ -442,9 +558,12 @@ function waterPanel(s,spots){
  const detail=$('water-detail'),compare=$('water-compare'),linked=spots.filter(station);
  detail.replaceChildren();compare.replaceChildren();
  $('water-title').textContent=s?.name||'On the water';
+ const tideId=tideStation(s);
+ mountTides(detail,tideId);
+ $('flow-label').textContent=tideId?(station(s)?'Salinity':'Tides'):'Flow';
  if(!station(s)){
   conditionStatus('water','No linked station');
-  detail.append(node('p',null,'Choose a USGS station in Saved spots to check flow, water temperature and gauge height.'));
+  detail.append(node('p',null,'Link a USGS station in Saved spots for flow, salinity, temperature and gauge height.'));
   detail.append(waterButton('Saved spots',()=>tab('spots')));
  }else{
   appendSpotLink(detail,stationLabel(s),stationUrl(station(s)));
@@ -462,9 +581,12 @@ function waterPanel(s,spots){
     if(!body.isConnected||generation!==attempt)return;
     body.replaceChildren();waterSummary(body,s,data);
     const flow=data['00060'].at(-1);
-    const fresh=flow&&flow.t<=Date.now()&&Date.now()-flow.t<=2*hourMs;
-    $('flow-val').textContent=fresh?waterNum(flow.v)+' cfs':'—';
-    conditionStatus('water',fresh?'Current reading':flow?'Stale reading':'No flow reading');
+    const key=flow?'00060':data['00480'].length?'00480':data['00065'].length?'00065':tideId?'00480':'00060';
+    const reading=data[key].at(-1);
+    const fresh=reading&&reading.t<=Date.now()&&Date.now()-reading.t<=2*hourMs;
+    $('flow-label').textContent=key==='00065'?'Level':metrics[key][0];
+    $('flow-val').textContent=fresh?waterNum(reading.v)+' '+metrics[key][1]:'—';
+    conditionStatus('water',fresh?'Current reading':reading?'Stale reading':'No reading');
     if(flow){
      const normal=node('p',null,'Checking seasonal flow…');
      body.append(normal);
@@ -483,6 +605,7 @@ function waterPanel(s,spots){
    }finally{if(generation===attempt)load.disabled=false;}
   }
   const load=waterButton('Check water',()=>loadWater());
+  load.id='check-usgs';
   detail.append(load,body,node('small',null,'USGS observations are reused for up to five minutes.'));
   loadWater();
  }
@@ -517,19 +640,24 @@ function showReading(box,r){
 }
 async function attachWater(record){
  const matches=(await spotRows()).filter(s=>s.name.trim().toLowerCase()===record.spotName.trim().toLowerCase());
- if(matches.length!==1||!station(matches[0]))return;
+ if(matches.length!==1)return;
  const s=matches[0],id=station(s),at=Date.parse(record.capturedAt);
  if(!Number.isFinite(at)||at>Date.now()+60000)return;
- const data=await series(id,1/24,'',at),values={};
- for(const [k,rows] of Object.entries(data))if(rows.length)values[k]=rows.at(-1);
- if(!Object.keys(values).length)return;
+ const [data,tide]=await Promise.all([
+  id?series(id,1/24,'',at).catch(()=>null):null,tideReading(s,at).catch(()=>null)
+ ]);
+ const values={};
+ for(const [k,rows] of Object.entries(data||{}))if(rows.length)values[k]=rows.at(-1);
+ const hasWater=Object.keys(values).length>0;
+ if(!hasWater&&!tide)return;
  // Update only the same committed revision. Never recreate a deleted catch.
  const store=db.transaction(STORE,'readwrite').objectStore(STORE);
  const read=store.get(record.id);
  read.onsuccess=()=>{
   const current=read.result;
   if(!current||current.updatedAt!==record.updatedAt||current.capturedAt!==record.capturedAt||current.spotName!==record.spotName)return;
-  current.waterReading={id,role:s.gauge?.role||'unknown',values};
+  if(hasWater)current.waterReading={id,role:s.gauge?.role||'unknown',values};
+  if(tide)current.tideReading=tide;
   store.put(current);
  };
 }
@@ -540,6 +668,7 @@ function validateSpot(s){
  for(const [k,max] of [['waterbody',100],['access',1500],['launch',1500]])if(typeof s[k]!=='string'||s[k].length>max)throw Error('Invalid spot notes');
  if(!validSpotCoordinates(s.latitude,s.longitude))throw Error('Invalid spot coordinates');
  if(s.gauge!=null)validateGauge(s.gauge);
+ if(s.tideId!=null&&!validTideId(s.tideId))throw Error('Enter a seven-digit NOAA tide station number.');
  const plan=s.plan;
  if(plan!=null){
   if(typeof plan!=='object'||typeof plan.trailhead!=='string'||plan.trailhead.length>100)throw Error('Invalid trailhead name.');
@@ -589,6 +718,7 @@ async function renderSpots(){
   card.append(heading);
   appendInfo(card,'Waterbody',spot.waterbody);
   if(station(spot))appendInfo(card,'USGS',stationLabel(spot));
+  if(tideStation(spot))appendInfo(card,'NOAA tides',tideName(tideStation(spot)));
   appendInfo(card,'Status',spot.status==='want'?'Want to try':'Fished');
   appendInfo(card,'Access notes',spot.access);
   appendInfo(card,'Kayak launch',spot.launch);
@@ -650,9 +780,9 @@ async function saveSpot(){
     regulationsUrl:spotLinkUrl(planFields.regulationsUrl,'Fishing regulations link')
    };
   }
-  const gauge=readGauge(plan);
+  const gauge=readGauge(plan),tideId=$('tide-id').value.trim();
   const record=validateSpot({
-   ...(gauge?{gauge}:{}),
+   ...(gauge?{gauge}:{}),...(tideId?{tideId}:{}),
    id:spotEditingId||crypto.randomUUID(),...fields,...coords,
    ...(plan?{plan}:{}),updatedAt:new Date().toISOString()
   });
@@ -756,7 +886,11 @@ async function snapshot(t,phase){
    }
    return values.length?stationLabel(spot)+' · '+values.join(' · '):'';
   }
-  const readings=await Promise.all([air().catch(()=>''),water().catch(()=>'')]);
+  async function tides(){
+   const tide=await tideReading(spot,at);
+   return tide?'NOAA '+tide.id+' predicted tide · '+tideText(tide):'';
+  }
+  const readings=await Promise.all([air().catch(()=>''),water().catch(()=>''),tides().catch(()=>'')]);
   const text=(phase||'Update')+' · '+(readings.filter(Boolean).join(' · ')||'Readings unavailable');
   const saved=await changeTrip(id,row=>{
    if(row.endedAt&&phase!=='End'&&at>Date.parse(row.endedAt))return false;
@@ -1501,7 +1635,7 @@ async function saveCatch(logAnother=false){if(batch?.automatic||batchBusy||$('sa
   const length=$('length').value.trim(),weight=$('weight').value.trim();if((length&&(!Number.isFinite(+length)||+length<=0||+length>200))||(weight&&(!Number.isFinite(+weight)||+weight<=0||+weight>2000))){notify('Check the length or weight values.',true);return;}
   $('save-btn').disabled=true;$('save-another').disabled=true;try{const old=editingId?await getOne(editingId):null;const record={...old,id:editingId||(batch?batch.ids[batch.index]:null)||(typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')),species,tripId:old?.tripId||(!old&&activeTrip&&!currentRig(activeTrip).paused?activeTrip.id:null)||null,technique:$('technique').value.trim(),spotName:$('spot-name').value.trim(),favoriteSpot:$('favorite-spot').checked,capturedAt:iso,photo:photoBlob,latitude:draft.latitude,longitude:draft.longitude,accuracy:draft.accuracy,weather:draft.weather,aiSuggestion:draft.aiSuggestion,aiConfidence:draft.aiConfidence,scientificName:draft.scientificName,timeSource:draft.timeSource||null,locationSource:draft.locationSource||null,photoMeasurement:draft.photoMeasurement||null,lengthIn:length?Number(length):null,weightLb:weight?Number(weight):null,lure:$('lure').value.trim(),notes:$('notes').value.trim(),createdAt:old?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};
   const changed=!old||old.spotName!==record.spotName||Date.parse(old.capturedAt)!==Date.parse(record.capturedAt);
-  if(changed)delete record.waterReading;
+  if(changed){delete record.waterReading;delete record.tideReading;}
   await putCatch(record);
   // Commit is complete: send the authoritative saved GPS to the map immediately.
   // Do not transfer photo data or request the phone's current location.
@@ -1563,7 +1697,7 @@ function renderOutlook(spots,trips,catches){
    for(const id of ['wind-val','pressure-val','flow-val'])$(id).textContent='—';
    $('sky').textContent=$('window-pick').textContent='';
    $('wind-button').disabled=true;
-   $('flow-button').disabled=!station(selected?.spot);
+   $('flow-button').disabled=!station(selected?.spot)&&!tideStation(selected?.spot);
    waterPanel(selected?.spot,ranked.map(r=>r.spot));
    if(!selected){
     $('sky').textContent=spots.length?'Try all species':'Add a saved spot to check conditions';
@@ -1693,6 +1827,7 @@ async function renderHome(){
  $('home-weather').replaceChildren();
  // Retire the old gauge buttons before yielding to IndexedDB. A fast tap
  // must never load readings into a panel that is about to be replaced.
+ $('tide-strip').hidden=true;
  $('water-detail').textContent='Loading saved spots…';
  $('water-compare').replaceChildren();
  const [all,spots,trips]=await Promise.all([getAll(),spotRows(),tripRows()]);
@@ -1758,7 +1893,7 @@ function wireRedesign(){
  };
  $('wind-button').onclick=()=>{if(!$('home-fetch').disabled)$('home-fetch').click();};
  $('flow-button').onclick=()=>{
-  const load=$('water-detail').querySelector('button');
+  const load=$('check-usgs');
   if(load&&!load.disabled)load.click();
   $('water-title').scrollIntoView({block:'center'});
  };
@@ -1841,7 +1976,9 @@ async function renderGallery(){
    card.append(view,favorite,zoom);grid.append(card);
   }
 }
-function showCatch(item){const box=$('dialog-content');box.replaceChildren();const img=node('img');const url=URL.createObjectURL(item.photo);img.src=url;img.alt=item.species;box.append(img,node('h3',null,item.species));appendInfo(box,'Date',prettyDate(item.capturedAt));if(item.timeSource==='photo-exif')appendInfo(box,'Date source','Original photo EXIF');if(item.locationSource==='photo-exif')appendInfo(box,'GPS source','Original photo EXIF');if(item.locationSource==='manual')appendInfo(box,'GPS source','Manual coordinates');if(item.locationSource==='phone')appendInfo(box,'GPS source','Phone at time of capture');if(Number.isFinite(item.latitude)&&Number.isFinite(item.longitude)){const p=node('p');p.append(node('strong',null,'GPS: '));const a=node('a',null,`${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`);a.href=`https://www.google.com/maps?q=${encodeURIComponent(item.latitude+','+item.longitude)}`;a.target='_blank';a.rel='noopener noreferrer';p.append(a);box.append(p);}if(item.waterReading)showReading(box,item.waterReading);if(item.weather){appendInfo(box,'Weather source',item.weather.source||'Not specified');if(item.weather.historical&&item.weather.observedAt)appendInfo(box,'Historical hour',prettyDate(item.weather.observedAt));appendInfo(box,'Temperature',Number.isFinite(item.weather.temperatureF)?Math.round(item.weather.temperatureF)+' °F':null);appendInfo(box,'Surface pressure',Number.isFinite(item.weather.surfaceHpa)?(item.weather.surfaceHpa*.0295299830714).toFixed(2)+' inHg':null);appendInfo(box,'Conditions',item.weather.conditions);appendInfo(box,'Forecast',item.weather.forecast);}appendInfo(box,item.photoMeasurement?'Estimated length (photo reference)':'Length',item.lengthIn?item.lengthIn+' in':null);const measure=node('button',null,'Measure photo');measure.type='button';measure.addEventListener('click',async()=>{$('catch-dialog').close();await editCatch(item.id);openPhotoMeasurement();});box.append(measure);appendInfo(box,'Weight',item.weightLb?item.weightLb+' lb':null);appendInfo(box,'Bait / lure',item.lure);appendInfo(box,'Technique',item.technique);if(item.tripId)tripRows().then(rows=>appendInfo(box,'Trip',rows.find(t=>t.id===item.tripId)?.name));if(item.locationSource==='trip')appendInfo(box,'GPS source','Shared trip location');appendInfo(box,'Spot',item.spotName);appendInfo(box,'Favorite spot',item.favoriteSpot?'Yes':null);appendInfo(box,'Notes',item.notes);const actions=node('div','detail-actions');for(const [label,action] of [['Edit catch',()=>editCatch(item.id)],['Delete catch',()=>deleteCatch(item.id)]]){const button=node('button','button secondary',label);button.type='button';button.onclick=()=>{$('catch-dialog').close();action();};actions.append(button);}box.append(actions);if(item.aiSuggestion)appendInfo(box,'Gemini suggestion',item.aiSuggestion+' ('+(item.aiConfidence||'unknown')+' confidence)');$('catch-dialog').showModal();$('catch-dialog').addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});}
+function showCatch(item){const box=$('dialog-content');box.replaceChildren();const img=node('img');const url=URL.createObjectURL(item.photo);img.src=url;img.alt=item.species;box.append(img,node('h3',null,item.species));appendInfo(box,'Date',prettyDate(item.capturedAt));if(item.timeSource==='photo-exif')appendInfo(box,'Date source','Original photo EXIF');if(item.locationSource==='photo-exif')appendInfo(box,'GPS source','Original photo EXIF');if(item.locationSource==='manual')appendInfo(box,'GPS source','Manual coordinates');if(item.locationSource==='phone')appendInfo(box,'GPS source','Phone at time of capture');if(Number.isFinite(item.latitude)&&Number.isFinite(item.longitude)){const p=node('p');p.append(node('strong',null,'GPS: '));const a=node('a',null,`${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`);a.href=`https://www.google.com/maps?q=${encodeURIComponent(item.latitude+','+item.longitude)}`;a.target='_blank';a.rel='noopener noreferrer';p.append(a);box.append(p);}if(item.waterReading)showReading(box,item.waterReading);
+if(validTideReading(item.tideReading))appendInfo(box,'Predicted tide at catch · NOAA '+item.tideReading.id,tideText(item.tideReading));
+if(item.weather){appendInfo(box,'Weather source',item.weather.source||'Not specified');if(item.weather.historical&&item.weather.observedAt)appendInfo(box,'Historical hour',prettyDate(item.weather.observedAt));appendInfo(box,'Temperature',Number.isFinite(item.weather.temperatureF)?Math.round(item.weather.temperatureF)+' °F':null);appendInfo(box,'Surface pressure',Number.isFinite(item.weather.surfaceHpa)?(item.weather.surfaceHpa*.0295299830714).toFixed(2)+' inHg':null);appendInfo(box,'Conditions',item.weather.conditions);appendInfo(box,'Forecast',item.weather.forecast);}appendInfo(box,item.photoMeasurement?'Estimated length (photo reference)':'Length',item.lengthIn?item.lengthIn+' in':null);const measure=node('button',null,'Measure photo');measure.type='button';measure.addEventListener('click',async()=>{$('catch-dialog').close();await editCatch(item.id);openPhotoMeasurement();});box.append(measure);appendInfo(box,'Weight',item.weightLb?item.weightLb+' lb':null);appendInfo(box,'Bait / lure',item.lure);appendInfo(box,'Technique',item.technique);if(item.tripId)tripRows().then(rows=>appendInfo(box,'Trip',rows.find(t=>t.id===item.tripId)?.name));if(item.locationSource==='trip')appendInfo(box,'GPS source','Shared trip location');appendInfo(box,'Spot',item.spotName);appendInfo(box,'Favorite spot',item.favoriteSpot?'Yes':null);appendInfo(box,'Notes',item.notes);const actions=node('div','detail-actions');for(const [label,action] of [['Edit catch',()=>editCatch(item.id)],['Delete catch',()=>deleteCatch(item.id)]]){const button=node('button','button secondary',label);button.type='button';button.onclick=()=>{$('catch-dialog').close();action();};actions.append(button);}box.append(actions);if(item.aiSuggestion)appendInfo(box,'Gemini suggestion',item.aiSuggestion+' ('+(item.aiConfidence||'unknown')+' confidence)');$('catch-dialog').showModal();$('catch-dialog').addEventListener('close',()=>URL.revokeObjectURL(url),{once:true});}
 async function editCatch(id){if(batch){notify('Finish or stop the photo batch before editing another catch.',true);return;}const item=await getOne(id);if(!item)return;cancelHistoricalPreview();editingId=id;++contextToken;draft={photoMeasurement:item.photoMeasurement||null,capturedAt:item.capturedAt,latitude:item.latitude,longitude:item.longitude,accuracy:item.accuracy,weather:item.weather,aiSuggestion:item.aiSuggestion||null,aiConfidence:item.aiConfidence||null,scientificName:item.scientificName||null,timeSource:item.timeSource||null,locationSource:item.locationSource||null};selectedMetadata=null;$('metadata-panel').hidden=true;photoBlob=item.photo;$('species').value=item.species;$('caught-at').value=nowLocal(item.capturedAt);$('length').value=item.lengthIn??'';$('weight').value=item.weightLb??'';$('lure').value=item.lure||'';$('technique').value=item.technique||'';$('save-another').hidden=true;$('notes').value=item.notes||'';$('spot-name').value=item.spotName||'';$('favorite-spot').checked=!!item.favoriteSpot;$('ai-result').hidden=!item.aiSuggestion;if(item.aiSuggestion)$('ai-result').textContent='Previous Gemini suggestion: '+item.aiSuggestion;updatePhotoPreview();updateLocationUI();$('location-section').open=true;$('details-section').open=true;$('edit-label').hidden=false;$('cancel-edit').hidden=false;$('save-btn').textContent='Update catch';tab('log');}
 async function deleteCatch(id){const item=await getOne(id);if(!item||!confirm(`Delete the ${item.species} catch from ${shortDate(item.capturedAt)}? This cannot be undone.`))return;await removeCatch(id);document.dispatchEvent(new CustomEvent('df-catches-changed',{detail:{kind:'delete',id}}));notify('Catch deleted.');await refreshStats();await renderGallery();}
 async function exportBackup(){const catches=await getAll();$('export-btn').disabled=true;try{const rows=[];for(const c of catches){const {photo,...details}=c;rows.push({...details,photoDataUrl:`data:${photo.type||'image/jpeg'};base64,${await blobBase64(photo)}`});}const payload={application:'district-flatwater-fishing',formatVersion:1,exportedAt:new Date().toISOString(),trips:await tripRows(),spots:await spotRows(),catches:rows};const blob=new Blob([JSON.stringify(payload)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='district-flatwater-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);localStorage.setItem('df-last-backup',new Date().toISOString());storageHealth();notify(`Backup download requested for ${rows.length} catches, ${payload.trips.length} trips and ${payload.spots.length} spots. Keep the downloaded file somewhere safe.`);}catch(e){notify('Backup failed: '+e.message,true);}finally{$('export-btn').disabled=false;}}
@@ -1857,6 +1994,7 @@ async function importBackup(file){
   const ids=new Set(),rows=data.catches.map(c=>{
    if(!c||typeof c.id!=='string'||!c.id.trim()||ids.has(c.id)||typeof c.species!=='string'||!c.species.trim()||!Number.isFinite(Date.parse(c.capturedAt)))throw Error('Invalid catch or duplicate ID in backup');
    ids.add(c.id);const {photoDataUrl,...record}=c;record.photo=dataUrlToBlob(photoDataUrl);
+   if(record.tideReading!=null&&!validTideReading(record.tideReading))throw Error('Invalid catch tide prediction');
    if(record.waterReading!=null&&!validReading(record.waterReading))throw Error('Invalid catch water reading');
    if(!record.photo.size)throw Error('Empty photo in backup');
    return record;

@@ -73,3 +73,16 @@ assert.equal(restoredRoute.endedAt,'2026-07-02T13:00:00Z');
 await routeBackup({...tracked,id:'bad-route',route:[{...tracked.route[0],latitude:100}]});
 assert.equal(await readTrip('bad-route'),undefined);
 console.log('Trip route and notes restored without reactivating GPS, invalid route rejected');
+
+const coastalSpot={...legacySpot,id:'coast',tideId:'8765251'};
+const tideReading={id:'8765251',phase:'Falling',next:{type:'L',t:Date.parse('2026-01-01T16:00:00Z'),v:-0.3}};
+const waterReading={id:'07387040',role:'direct',values:{'00480':{v:0,t:Date.parse('2026-01-01T11:45:00Z')}}};
+await restoreSpots([coastalSpot],[{...row('coastal'),waterReading,tideReading}]);
+assert.deepEqual((await getSpots()).find(s=>s.id==='coast'),coastalSpot);
+const coastalCatch=(await getAll()).find(c=>c.id==='coastal');
+assert.deepEqual(coastalCatch.tideReading,tideReading);
+assert.deepEqual(coastalCatch.waterReading,waterReading);
+await restoreSpots([{...legacySpot,id:'invalid',tideId:'1234'}],[row('invalid-station')]);
+await restore([{...row('invalid-tide'),tideReading:{...tideReading,next:null}}]);
+assert(!(await getAll()).some(c=>c.id.startsWith('invalid-')));
+console.log('Coastal spot, salinity and predicted tide restore validation passed');
