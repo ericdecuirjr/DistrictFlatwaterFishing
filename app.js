@@ -310,7 +310,7 @@ function validTideReading(r){
   ['H','L'].includes(e?.type)&&Number.isFinite(e.t)&&Math.abs(e.t)<8640000000000000&&Number.isFinite(e.v)&&Math.abs(e.v)<100;
 }
 let tideTimer;
-function mountTides(detail,id){
+function mountTides(detail,id,tideOnly){
  clearTimeout(tideTimer);
  const strip=$('tide-strip');
  strip.hidden=!id;
@@ -327,7 +327,7 @@ function mountTides(detail,id){
    const events=await tideEvents(id,Date.now());
    if(!section.isConnected)return;
    const {phase,next,following}=tideWindow(events,Date.now());
-   if(!$('check-usgs'))$('flow-val').textContent=phase||'See below';
+   if(tideOnly)$('flow-val').textContent=phase||'See below';
    strip.textContent='Predicted tide · '+(phase?phase.toLowerCase()+' · ':'')+tideKind(next).toLowerCase()+' '+tideTime(next);
    const grid=node('div','forecast-grid');
    for(const event of [next,following].filter(Boolean)){
@@ -559,7 +559,7 @@ function waterPanel(s,spots){
  detail.replaceChildren();compare.replaceChildren();
  $('water-title').textContent=s?.name||'On the water';
  const tideId=tideStation(s);
- mountTides(detail,tideId);
+ mountTides(detail,tideId,!station(s));
  $('flow-label').textContent=tideId?(station(s)?'Salinity':'Tides'):'Flow';
  if(!station(s)){
   conditionStatus('water','No linked station');
@@ -605,7 +605,7 @@ function waterPanel(s,spots){
    }finally{if(generation===attempt)load.disabled=false;}
   }
   const load=waterButton('Check water',()=>loadWater());
-  load.id='check-usgs';
+  load.dataset.action='check-usgs';
   detail.append(load,body,node('small',null,'USGS observations are reused for up to five minutes.'));
   loadWater();
  }
@@ -1893,7 +1893,7 @@ function wireRedesign(){
  };
  $('wind-button').onclick=()=>{if(!$('home-fetch').disabled)$('home-fetch').click();};
  $('flow-button').onclick=()=>{
-  const load=$('check-usgs');
+  const load=$('water-detail').querySelector('[data-action=check-usgs]');
   if(load&&!load.disabled)load.click();
   $('water-title').scrollIntoView({block:'center'});
  };
