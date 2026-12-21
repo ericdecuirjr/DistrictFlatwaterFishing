@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.4.0'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.5.0'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '4.4.0';
+const VERSION = '4.5.0';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -1266,9 +1266,9 @@ function fillTackle(){try{const t=JSON.parse(localStorage.getItem('df-last-tackl
 function tab(name){
   const requested=$('screen-'+name)?name:'log';
   document.body.dataset.screen=requested;
- $('screen-name').textContent=({home:'District Flatwater',gallery:'Catch gallery',spots:'Saved spots',map:'Fishing map',more:'More',settings:'Settings',diagnostics:'Diagnostics',analytics:'Catch analytics',forecast:'Fishing Forecast'})[requested]||'Log catch';
+ $('screen-name').textContent=({home:'District Flatwater',gallery:'Catch gallery',spots:'Saved spots',map:'Fishing map',more:'More',settings:'Settings',diagnostics:'Diagnostics',analytics:'Catch analytics',forecast:'Fishing Forecast',explorer:'Nearby fishing'})[requested]||'Log catch';
  if(requested==='log')fishingView(false);
-  const navName=requested==='spots'?'more':['settings','diagnostics','analytics','forecast'].includes(requested)?'more':requested;
+  const navName=requested==='spots'?'more':['settings','diagnostics','analytics','forecast','explorer'].includes(requested)?'more':requested;
   document.querySelectorAll('main > .screen').forEach(screen=>{screen.hidden=screen.id!=='screen-'+requested;});
   // The branded banner now sits outside main and remains visible on every tab.
   document.querySelectorAll('#app-bottom-nav .bottom-nav-item').forEach(button=>{
@@ -1326,6 +1326,19 @@ function ffInit(){
  document.addEventListener('df-tab-change',e=>{if(e.detail.name==='forecast')ffOpen();else ffCancel();});
 }
 ffInit();
+document.addEventListener('df-catch-ready',()=>window.initExplorer({
+ spots:spotRows,
+ gps:()=>nativeBridge()?.getPosition?nativeBridge().getPosition():new Promise((ok,fail)=>navigator.geolocation.getCurrentPosition(ok,fail,{timeout:15000})),
+ save:async record=>{
+  await new Promise((ok,fail)=>{
+   const tx=db.transaction(SPOTS,'readwrite');
+   tx.oncomplete=ok;
+   tx.onabort=()=>fail(tx.error);
+   tx.objectStore(SPOTS).add(validateSpot(record));
+  });
+  document.dispatchEvent(new Event('df-spots-changed'));
+ }
+}));
 
 function showNetwork(){const online=navigator.onLine;$('network-dot').classList.toggle('online',online);$('network-label').textContent=online?'Online':'Offline';}
 function updateLocationUI(){const lat=draft.latitude,lon=draft.longitude;$('location-value').textContent=Number.isFinite(lat)&&Number.isFinite(lon)?`${lat.toFixed(5)}, ${lon.toFixed(5)}`:'Not captured';$('weather-btn').disabled=!(Number.isFinite(lat)&&Number.isFinite(lon));const w=draft.weather;$('temperature-value').textContent=w&&Number.isFinite(w.temperatureF)?`${Math.round(w.temperatureF)} °F`:'—';$('pressure-value').textContent=w&&Number.isFinite(w.surfaceHpa)?`${(w.surfaceHpa*.0295299830714).toFixed(2)} inHg`:'—';$('conditions-value').textContent=w?.conditions||'—';$('forecast-value').hidden=!w?.forecast;$('forecast-value').textContent=w?.forecast||'';
