@@ -58,7 +58,7 @@ const indexedDB={
 const spots=[];
 const calls={created:0,markers:0,center:null,fit:0,icons:[],viewport:[]};
 const leaflet={
- map(){calls.created++;return {
+ map(){calls.created++;return {remove(){calls.removed=(calls.removed||0)+1;},
   setView(coords){calls.center=coords;return this;},
   fitBounds(){calls.fit++;calls.viewport.push('fit');return this;},
   removeLayer(){},invalidateSize(){calls.viewport.push('size');},
@@ -69,7 +69,7 @@ const leaflet={
  };return layer;},
  marker(coords){return {coords,bindPopup(){return this;},openPopup(){return this;}};},
  divIcon(opts){calls.icons.push(opts.html);return opts;},
- tileLayer(){return {on(){return this;},addTo(){return this;}};}
+ tileLayer(){return {on(name,fn){calls[name]=fn;return this;},addTo(){return this;}};}
 };
 const windowObj={__DF_CATCH_APP_BOOT:{initialized:true},L:leaflet,
  DistrictFlatwaterSpots:{getAll:async()=>spots},DistrictFlatwaterNative:{isNative:true},addEventListener(){}};
@@ -163,3 +163,32 @@ assert.equal(calls.markers,2,'Switching back restores catch pins');
 assert.equal(registry.get('df-map-filters').hidden,false);
 assert.equal(calls.created,1,'Toggle reuses map');
 console.log('Map toggle, status colors, live spot edits/deletes and catch isolation passed');
+
+const retry=registry.get('df-load-map');
+const lateError=calls.tileerror;
+lateError();
+assert.equal(retry.hidden,false);
+assert.equal(retry.disabled,false);
+retry.onclick();await flush();
+assert.equal(calls.removed,1);
+assert.equal(calls.created,2);
+lateError();
+assert.equal(retry.hidden,true,'Old tile failures cannot affect the replacement');
+const navigate=async name=>{
+ mapScreen.hidden=name!=='map';
+ fakeDocument.dispatchEvent({type:'df-tab-change',detail:{name}});await flush();
+};
+await navigate('log');
+assert.equal(calls.removed,2);
+const realLoader=windowObj.dfLoadLeaflet;
+let finish;
+windowObj.dfLoadLeaflet=()=>new Promise(resolve=>{finish=resolve;});
+await navigate('map');
+await navigate('log');
+finish();await flush();
+assert.equal(calls.created,2,'Never initialize a hidden map');
+windowObj.dfLoadLeaflet=realLoader;
+await navigate('map');
+assert.equal(calls.created,3);
+assert.equal(calls.markers,2);
+console.log('Tile retry, cleanup, delayed launch and return passed');
