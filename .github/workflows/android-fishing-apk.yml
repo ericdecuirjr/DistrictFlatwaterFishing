@@ -2,9 +2,9 @@ name: Build District Flatwater Fishing APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/photo-reference-measurement, fix/photo-zoom-fit, fix/s23-original-photo-gps, fix/s23-gps-build-3-8-2, feature/controlled-upgrade-3-9-0, feature/presentation-navigation-3-10-0, feature/trips-quick-catch, feature/delete-trip, feature/saved-spots-measurement, feature/batch-catches, release/4.1.1-reliability, feature/automatic-batch-import, release/4.2.1-gps-reliability, feature/coastal-conditions-4-3]
+    branches: [main, feature/photo-reference-measurement, fix/photo-zoom-fit, fix/s23-original-photo-gps, fix/s23-gps-build-3-8-2, feature/controlled-upgrade-3-9-0, feature/presentation-navigation-3-10-0, feature/trips-quick-catch, feature/delete-trip, feature/saved-spots-measurement, feature/batch-catches, release/4.1.1-reliability, feature/automatic-batch-import, release/4.2.1-gps-reliability, feature/coastal-conditions-4-3, feature/intelligent-forecast-4-4]
 permissions:
-  contents: read
+  contents: write
 jobs:
   build-android:
     runs-on: ubuntu-latest
@@ -29,6 +29,8 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Validate sources
         run: |
+          node --check fishing-forecast.js
+          node test-fishing-forecast.mjs
           node --check historical-weather.js
           node --check test-historical-weather.mjs
           node test-historical-weather.mjs
@@ -273,3 +275,20 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+
+      - name: Publish verified signed APK on main
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          TAG="v$APP_VERSION"
+          NAME="DistrictFlatwaterFishing-$APP_VERSION.apk"
+          cp "$APK" "$NAME"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$NAME" --clobber
+          else
+            gh release create "$TAG" "$NAME" --target "$GITHUB_SHA" --title "District Flatwater Fishing $APP_VERSION" --notes "Verified signed Android release."
+          fi

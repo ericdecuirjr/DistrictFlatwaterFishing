@@ -280,9 +280,14 @@
   <label for="spot-search">Search saved spots</label><input id="spot-search" type="search" placeholder="Name, waterbody, trailhead or notes"/>
 <div class="chips" id="spot-chips"><button type="button" data-filter="" aria-pressed="true">All</button><button type="button" data-filter="fished" aria-pressed="false">Fished</button><button type="button" data-filter="want" aria-pressed="false">Want to try</button></div>  <div id="saved-spots-list"></div>
 </section>
-    <section id="screen-more" class="screen" aria-labelledby="more-heading" hidden>
+    <section id="screen-forecast" class="screen" aria-labelledby="forecast-heading" hidden>
+<div class="section-title"><div><div class="eyebrow">FISHING INTELLIGENCE</div><h2 id="forecast-heading">Intelligent Fishing Forecast</h2></div><button class="button secondary compact" type="button" data-tab="more">← More</button></div>
+<div class="panel forecast-controls"><label for="ff-spot">Fishing location</label><select id="ff-spot"><option value="">Choose saved spot</option></select><button class="button secondary" id="ff-gps" type="button">Use phone GPS</button><label for="ff-species">Target species</label><select id="ff-species"><option value="bass">Bass</option><option value="trout">Trout</option><option value="saltwater">Saltwater (general)</option></select><button class="button primary" id="ff-refresh" type="button">Refresh forecast</button></div>
+<p id="ff-status" role="status" aria-live="polite">Select a location to begin.</p><div id="ff-results"></div>
+</section>
+<section id="screen-more" class="screen" aria-labelledby="more-heading" hidden>
       <div class="section-title"><div><div class="eyebrow">TOOLS & PREFERENCES</div><h2 id="more-heading">More</h2></div></div>
-      <div class="more-navigation"><button type="button" class="more-option" data-tab="spots"><span class="more-option-copy"><strong>Saved fishing spots</strong><small>Places to try, access &amp; kayak launches</small></span></button>
+      <div class="more-navigation"><button type="button" class="more-option" data-tab="forecast"><span class="more-option-icon" aria-hidden="true">◉</span><span class="more-option-copy"><strong>Intelligent Fishing Forecast</strong><small>Fishing windows, conditions &amp; tackle</small></span><span class="more-chevron" aria-hidden="true">›</span></button><button type="button" class="more-option" data-tab="spots"><span class="more-option-copy"><strong>Saved fishing spots</strong><small>Places to try, access &amp; kayak launches</small></span></button>
         <button type="button" class="more-option" data-tab="analytics"><span class="more-option-icon" aria-hidden="true">↗</span><span class="more-option-copy"><strong>Catch analytics</strong><small>Species, seasons and fishing patterns</small></span><span class="more-chevron" aria-hidden="true">›</span></button>
         <button type="button" class="more-option" data-tab="settings">
           <span class="more-option-icon" aria-hidden="true">⚙</span>
@@ -332,6 +337,7 @@
   <script src="./gps-coordinates.js" defer></script>
   <script src="./photo-metadata.js" defer></script>
   <script src="./historical-weather.js" defer></script>
+  <script src="./fishing-forecast.js" defer></script>
   <script src="./app.js" defer></script>
   <script src="./splash.js" defer></script>
   <script src="./map-utils.js" defer></script>
