@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.5.1'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.5.2'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '4.5.1';
+const VERSION = '4.5.2';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -1126,25 +1126,37 @@ function showRoute(t,catches){
  box.append(plot);
  const mapButton=$('route-map-button');
  mapButton.hidden=!nativeBridge();mapButton.disabled=false;
- mapButton.onclick=async()=>{
+ function resetButton(){
+  mapButton.textContent='Load OpenStreetMap tiles';
+  mapButton.onclick=loadRoute;
+ }
+ resetButton();
+ async function loadRoute(){
+  let started=false;
   mapButton.disabled=true;
   try{
-   if(!window.L){
-    const css=node('link');css.rel='stylesheet';css.href='./vendor/leaflet.css';document.head.append(css);
-    await new Promise((ok,fail)=>{
-     const script=node('script');script.onload=ok;script.onerror=fail;script.src='./vendor/leaflet.js';document.head.append(script);
-    });
-   }
+   await window.dfLoadLeaflet();
    if(!dialog.open||!plot.isConnected)return;
    const coords=p=>[p.latitude,p.longitude];
    box.replaceChildren();
-   routeMap=window.L.map(box).fitBounds(all.map(coords),{padding:[22,22],maxZoom:17});
-   window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(routeMap);
+   started=true;
+   routeMap=window.L.map(box,{zoomAnimation:false});
+   const owner=routeMap;
+   routeMap.fitBounds(all.map(coords),{padding:[22,22],maxZoom:17});
+   window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,keepBuffer:1,attribution:'© OpenStreetMap contributors'})
+    .on('tileerror',()=>{
+     if(routeMap!==owner)return;
+     mapButton.hidden=false;mapButton.disabled=false;
+     mapButton.textContent='Return to offline route';
+     mapButton.onclick=()=>{owner.remove();routeMap=null;box.replaceChildren(plot);resetButton();};
+    }).addTo(routeMap);
    for(const leg of legs)window.L.polyline(leg.map(coords),{color:'#096c65',weight:5}).addTo(routeMap);
    for(const [p,label,color] of markers)window.L.circleMarker(coords(p),{color,fillOpacity:1,radius:7}).bindPopup(node('span',null,label)).addTo(routeMap);
    mapButton.hidden=true;
   }catch{
+   if(!dialog.open||(!started&&!plot.isConnected))return;
    routeMap?.remove();routeMap=null;box.replaceChildren(plot);mapButton.disabled=false;
+   mapButton.textContent='Retry loading map';
   }
  };
  dialog.showModal();

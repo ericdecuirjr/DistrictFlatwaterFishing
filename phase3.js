@@ -149,8 +149,27 @@ async function focusSavedPin(record){
    if(pin)pin.openPopup();
  }));
 }
-function addStyle(url){return new Promise((resolve,reject)=>{const tag=el('link');tag.rel='stylesheet';tag.href=url;tag.onload=resolve;tag.onerror=reject;document.head.append(tag);});}
-function addScript(url){return new Promise((resolve,reject)=>{const tag=el('script');tag.src=url;tag.onload=resolve;tag.onerror=reject;document.head.append(tag);});}
+function loadAsset(url,style=false){
+ return new Promise((resolve,reject)=>{
+  const tag=el(style?'link':'script');
+  if(style){tag.rel='stylesheet';tag.href=url;}else tag.src=url;
+  function finish(error){
+   clearTimeout(timer);
+   tag.onload=tag.onerror=null;
+   if(error){tag.remove();reject(error);}else resolve();
+  }
+  const timer=setTimeout(()=>finish(Error('Map library timed out')),12000);
+  tag.onload=()=>finish();
+  tag.onerror=()=>finish(Error('Map library unavailable'));
+  document.head.append(tag);
+ });
+}
+let mapStyleReady=false;
+function releaseMap(){
+ const old=map;
+ map=null;markers=null;markerByKey.clear();
+ old?.remove();
+}
 function updateMarkers(){
  if(!map||!window.L||$('screen-map').hidden)return;
  if(markers)map.removeLayer(markers);
@@ -216,15 +235,16 @@ window.dfLoadLeaflet=function(){
   // Native APK bundles Leaflet so marker rendering does not depend on an external JS CDN.
   if(!window.L){
    const local=!!window.DistrictFlatwaterNative;
-   await addStyle(local?'./vendor/leaflet.css':'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
-   await addScript(local?'./vendor/leaflet.js':'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+   if(!mapStyleReady)await loadAsset(local?'./vendor/leaflet.css':'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',true);
+   mapStyleReady=true;
+   await loadAsset(local?'./vendor/leaflet.js':'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
   }
   if(!window.L)throw Error('Map library did not initialize');
  })().finally(()=>{leafletPending=null;});
  return leafletPending;
 };
 async function loadMap(){
- if(loadingMap)return;
+ if(loadingMap||$('screen-map').hidden)return;
  if(map){await refresh();invalidateMap();return;}
  loadingMap=true;
  const b=$('df-load-map');b.disabled=true;b.textContent='Loading map...';
@@ -232,20 +252,27 @@ async function loadMap(){
   await window.dfLoadLeaflet();
   // Fetch the committed records before deciding where to create the map.
   await refresh();
+  if($('screen-map').hidden)return;
   const selected=activeLocations();
   if(!selected.length){
     $('df-map-status').textContent='No saved GPS pins to plot. The map does not substitute the phone location.';
     b.disabled=false;b.textContent='Load interactive map';
     return;
   }
-  map=L.map('df-map',{scrollWheelZoom:false,zoomControl:true}).setView([selected[0].latitude,selected[0].longitude],13,{animate:false});
-  let failures=0;
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'})
-   .on('tileerror',()=>{if(++failures===2)$('df-map-status').textContent='Background map tiles unavailable. Saved GPS pins remain positioned; check internet access.';})
+  map=L.map('df-map',{scrollWheelZoom:false,zoomControl:true,zoomAnimation:false});
+  map.setView([selected[0].latitude,selected[0].longitude],13,{animate:false});
+  const owner=map;
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,keepBuffer:1,attribution:'&copy; OpenStreetMap contributors'})
+   .on('tileerror',()=>{
+     if(map!==owner)return;
+     $('df-map-status').textContent='Map background unavailable. Saved GPS pins and locations are still available.';
+     b.hidden=false;b.disabled=false;b.textContent='Retry map tiles';
+   })
    .addTo(map);
   b.hidden=true;
   updateMarkers();invalidateMap();
  }catch(e){
+  releaseMap();b.hidden=false;
   $('df-map-status').textContent='Unable to display map: '+e.message+'. Saved fishing locations remain listed below.';
   b.disabled=false;b.textContent='Try loading map again';
  }finally{loadingMap=false;}
@@ -273,7 +300,7 @@ function init(){
  const list=el('div','df-map-list');list.id='df-map-list';search.append(label,input);locations.append(search,list);
  const back=button('','← More','button secondary compact');analytics.children[0].append(back);back.addEventListener('click',()=>document.querySelector('#tab-more').click());
  main.insertBefore(analytics,$('screen-settings'));main.insertBefore(locations,$('screen-settings'));
- $('df-load-map').addEventListener('click',loadMap);document.addEventListener('df-spots-changed',refresh);
+ $('df-load-map').addEventListener('click',()=>{releaseMap();loadMap();});document.addEventListener('df-spots-changed',refresh);
  input.addEventListener('input',renderLocations);
  for(const [id,title,type] of [['df-map-lure','Filter by bait / lure','text'],['df-map-spot','Filter by spot name','text'],['df-map-favorite','Favorite spots only','checkbox']]){const label=el('label','',title),control=el('input');control.id=id;control.type=type;label.htmlFor=id;search.append(label,control);control.addEventListener('input',renderLocations);}
  const reload=button('df-refresh-map','Refresh saved locations','button secondary compact');reload.addEventListener('click',refresh);search.append(reload);
@@ -283,7 +310,12 @@ function init(){
    $('df-map').scrollIntoView?.({block:'center'});
  });
  document.addEventListener('df-tab-change',event=>{
-   if(event.detail?.name!=='map')requestedSpot=null;
+   if(event.detail?.name!=='map'){
+     requestedSpot=null;
+     releaseMap();
+     const button=$('df-load-map');
+     button.hidden=false;button.disabled=false;button.textContent='Load interactive map';
+   }
    if(event.detail?.name==='analytics')renderAnalytics();
    if(event.detail?.name==='map'){
      refresh().then(current=>{

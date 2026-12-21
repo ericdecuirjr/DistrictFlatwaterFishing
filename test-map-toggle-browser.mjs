@@ -30,6 +30,9 @@ try {
  const assert=(v,m)=>{if(!v)throw Error(m);};
 
  await evaluate(`new Promise(resolve=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,t=d.transaction('spots','readwrite');for(const [id,status,latitude,targetSpecies] of [['green','fished',39,'trout'],['yellow','want',40,'bass'],['mixed','want',39.4,'both'],['legacy','fished',39.6]])t.objectStore('spots').put({id,status,latitude,targetSpecies,longitude:-77,name:id,waterbody:'Lake',access:'',launch:''});t.oncomplete=()=>{d.close();resolve()}}})`);
+ await send('Browser.setPermission',{permission:{name:'geolocation'},setting:'denied',origin:'http://127.0.0.1:8765'});
+ await evaluate("document.querySelector('#tab-more').click();document.querySelector('[data-tab=explorer]').click();document.querySelector('#ex-gps').click()");
+ await wait("document.querySelector('#ex-state').textContent.includes('GPS unavailable')");
  // Cold start from Explorer before the main map has loaded Leaflet.
  await evaluate(`(async()=>{
   document.querySelector('#tab-more').click();
@@ -59,5 +62,11 @@ try {
  assert(await evaluate("document.documentElement.scrollWidth<=390"),'No mobile horizontal overflow');
  await click('#df-mode-catches');await wait("document.querySelectorAll('.df-map-pin').length===0");
  await click('#df-mode-spots');await wait("document.querySelectorAll('.df-map-pin').length===4");
+ for(let i=0;i<3;i++){
+  await click('#tab-more');
+  await wait("!document.querySelector('#df-map .leaflet-map-pane')");
+  await click('#tab-map');
+  await wait("document.querySelectorAll('#df-map .leaflet-map-pane').length===1 && document.querySelectorAll('.df-map-pin').length===4");
+ }
  assert(!errors.length,errors.join('; '));console.log('Mobile map toggle, real Leaflet pins, green/yellow computed colors, empty catch map and layout passed');
 }finally{clearTimeout(timer);ws?.close();chrome?.kill();server.close();}
