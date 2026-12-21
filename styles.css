@@ -461,3 +461,5 @@ main .eyebrow,.stats span,#home-day{letter-spacing:.095em;text-transform:upperca
 .tide-forecast{border-bottom:1px solid var(--rule);padding-bottom:12px;margin-bottom:10px}
 .tide-forecast .forecast-grid{margin:6px 0 10px}
 .tide-forecast .forecast-grid small{margin-top:4px}
+
+#screen-forecast .ff-card{margin-top:12px;background:#101e29;color:#eef5f8;border:1px solid #304650;border-radius:16px;padding:16px}#screen-forecast .ff-score{font-size:2.4rem;font-weight:800;color:#a3e85d;line-height:1.3}#screen-forecast .forecast-controls{display:grid;gap:10px}#screen-forecast .ff-card p{margin:8px 0}#screen-forecast .ff-card small{color:#b8c8d0}

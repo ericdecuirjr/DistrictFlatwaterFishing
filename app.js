@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.3.0'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.4.0'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '4.3.0';
+const VERSION = '4.4.0';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -1266,9 +1266,9 @@ function fillTackle(){try{const t=JSON.parse(localStorage.getItem('df-last-tackl
 function tab(name){
   const requested=$('screen-'+name)?name:'log';
   document.body.dataset.screen=requested;
- $('screen-name').textContent=({home:'District Flatwater',gallery:'Catch gallery',spots:'Saved spots',map:'Fishing map',more:'More',settings:'Settings',diagnostics:'Diagnostics',analytics:'Catch analytics'})[requested]||'Log catch';
+ $('screen-name').textContent=({home:'District Flatwater',gallery:'Catch gallery',spots:'Saved spots',map:'Fishing map',more:'More',settings:'Settings',diagnostics:'Diagnostics',analytics:'Catch analytics',forecast:'Fishing Forecast'})[requested]||'Log catch';
  if(requested==='log')fishingView(false);
-  const navName=requested==='spots'?'more':['settings','diagnostics','analytics'].includes(requested)?'more':requested;
+  const navName=requested==='spots'?'more':['settings','diagnostics','analytics','forecast'].includes(requested)?'more':requested;
   document.querySelectorAll('main > .screen').forEach(screen=>{screen.hidden=screen.id!=='screen-'+requested;});
   // The branded banner now sits outside main and remains visible on every tab.
   document.querySelectorAll('#app-bottom-nav .bottom-nav-item').forEach(button=>{
@@ -1282,6 +1282,51 @@ function tab(name){
   document.dispatchEvent(new CustomEvent('df-tab-change',{detail:{name:requested}}));
   window.scrollTo({top:0,behavior:'instant'});
 }
+
+let ffSpots=[],ffPoint=null,ffRequest=null,ffRevision=0;
+function ffCancel(){ffRevision++;ffRequest?.abort();ffRequest=null;}
+async function ffOpen(){
+ const rev=++ffRevision;
+ try{ffSpots=await spotRows();if(rev!==ffRevision)return;const select=$('ff-spot'),old=select.value;select.replaceChildren(new Option('Choose saved spot',''),...ffSpots.map(s=>new Option(s.name,s.id)));if(ffSpots.some(s=>s.id===old))select.value=old;}catch{$('ff-status').textContent='Saved spots unavailable. Try phone GPS.';}
+}
+function ffCard(host,title){const p=node('div','panel ff-card');p.append(node('h3',null,title));host.append(p);return p;}
+function ffLabel(v){return v===null?'Unavailable':v>=75?'Very good':v>=60?'Good':v>=45?'Fair':'Poor';}
+async function ffLoad(){
+ ffCancel();const rev=ffRevision,ctrl=ffRequest=new AbortController(),host=$('ff-results'),status=$('ff-status'),species=$('ff-species').value;
+ host.replaceChildren();const spot=ffSpots.find(s=>s.id===$('ff-spot').value),point=spot?(Number.isFinite(spot.latitude)?spot:spot.plan):ffPoint;
+ if(!Number.isFinite(point?.latitude)||!Number.isFinite(point?.longitude)){status.textContent='Choose a saved spot with coordinates or use phone GPS.';return;}
+ status.textContent='Checking '+(spot?.name||'phone GPS location')+'…';
+ const timer=setTimeout(()=>ctrl.abort(),18000);
+ try{
+ const params=new URLSearchParams({latitude:point.latitude,longitude:point.longitude,hourly:'temperature_2m,pressure_msl,wind_speed_10m,precipitation_probability,weather_code',temperature_unit:'fahrenheit',wind_speed_unit:'mph',timezone:'auto',timeformat:'unixtime',forecast_days:7,past_days:1});
+ const weather=fetch('https://api.open-meteo.com/v1/forecast?'+params,{signal:ctrl.signal}).then(r=>{if(!r.ok)throw Error('Weather unavailable');return r.json();});
+ const [w,g,t]=await Promise.all([weather,spot&&station(spot)?series(station(spot),1).catch(()=>null):null,spot&&tideStation(spot)?tideEvents(tideStation(spot),Date.now()).catch(()=>null):null]);
+ if(rev!==ffRevision)return;
+ const h=w.hourly;if(!Array.isArray(h?.time))throw Error('No hourly data');
+ const now=Date.now(),fresh=code=>{const x=g?.[code]?.at(-1);return x&&now-x.t<=2*hourMs&&x.t<=now?x:null;};
+ const temp=fresh('00010'),flow=fresh('00060'),sal=fresh('00480'),direct=spot?.gauge?.role==='direct';
+ const fmt=(ms,opts)=>new Intl.DateTimeFormat('en-US',{timeZone:w.timezone,...opts}).format(ms);
+ const rows=h.time.map((s,i)=>{const ms=s*1000;let tide='';if(t)try{tide=tideWindow(t,ms).phase;}catch{}const row={temp:h.temperature_2m?.[i],wind:h.wind_speed_10m?.[i],rain:h.precipitation_probability?.[i],pressure:h.pressure_msl?.[i],previousPressure:h.pressure_msl?.[i-3]};const near=ms-now<6*hourMs;const result=DistrictForecast.score(row,species,{temp:near&&direct?temp?.v:undefined,flowRating:near&&direct?rating(spot,flow):undefined,tide});return {ms,row,tide,...result};}).filter(r=>r.ms>=now-hourMs&&r.value!==null);
+ if(!rows.length)throw Error('No usable forecast hours');
+ const today=fmt(now,{month:'short',day:'numeric'}),daily=rows.filter(r=>fmt(r.ms,{month:'short',day:'numeric'})===today),current=rows[0],best=[...daily].sort((a,b)=>b.value-a.value)[0]||current;
+ status.textContent=(spot?.name||'Phone GPS')+' · '+w.timezone+' · Updated '+fmt(now,{hour:'numeric',minute:'2-digit'});
+ const overview=ffCard(host,'Fishing suitability');const gauge=node('div','ff-score',best.value+' / 100');overview.append(gauge,node('strong',null,ffLabel(best.value)),node('p',null,'Best remaining hour today · data coverage '+best.coverage+'%. Heuristic estimate, not a catch probability.'));
+ const windows=ffCard(host,'Best fishing windows');for(const r of [...daily].sort((a,b)=>b.value-a.value).slice(0,3).sort((a,b)=>a.ms-b.ms))windows.append(node('p',null,fmt(r.ms,{hour:'numeric',minute:'2-digit'})+' – '+fmt(r.ms+hourMs,{hour:'numeric',minute:'2-digit'})+' · '+r.value+'/100'));
+ const conditions=ffCard(host,'Conditions at a glance');for(const [label,value] of [['Air temperature',current.row.temp==null?'Unavailable':current.row.temp+' °F'],['Wind',current.row.wind==null?'Unavailable':current.row.wind+' mph'],['Pressure',current.row.pressure==null?'Unavailable':(current.row.pressure*.02953).toFixed(2)+' inHg'],['Rain chance',current.row.rain==null?'Unavailable':current.row.rain+'%'],['Water temperature',temp?temp.v.toFixed(1)+' °F':'Unavailable'],['Flow',flow?flow.v+' cfs':'Unavailable'],['Salinity',sal?sal.v+' ppt':'Unavailable'],['Predicted tide',current.tide||'Unavailable']])conditions.append(node('p',null,label+' · '+value));
+ conditions.append(node('small',null,'Open-Meteo weather; linked USGS observations and NOAA tide predictions where available. Only same-reach fresh water observations affect near-term scores. Salinity is informational.'));
+ const factors=ffCard(host,'Key factors');for(const f of best.factors)factors.append(node('p',null,f.name+' · '+Math.round(f.value)+'/100'));
+ const hourly=ffCard(host,'Hourly outlook');for(const r of rows.slice(0,24))hourly.append(node('p',null,fmt(r.ms,{weekday:'short',hour:'numeric'})+' · '+r.value+'/100 · '+ffLabel(r.value)));
+ const week=ffCard(host,'Seven-day outlook'),days=new Map();for(const r of rows){const day=fmt(r.ms,{weekday:'short',month:'short',day:'numeric'});if(!days.has(day)||days.get(day).value<r.value)days.set(day,r);}for(const [day,r] of days)week.append(node('p',null,day+' · best '+r.value+'/100 at '+fmt(r.ms,{hour:'numeric'})));
+ const tackle=ffCard(host,'Recommended tackle');tackle.append(node('p',null,species==='trout'?'Small nymphs, inline spinners or small spoons; check local tackle restrictions.':species==='saltwater'?'Soft-plastic paddle tail or shrimp imitation; match local forage and target species.':current.row.wind>8?'Spinnerbait or chatterbait; follow with a Texas-rig worm.':'Texas-rig worm, finesse jig or suspending jerkbait.'));tackle.append(node('small',null,'General starting suggestions. Check regulations, weather hazards and safe access independently.'));
+ }catch(e){if(rev===ffRevision)status.textContent='Forecast unavailable. Check connection and refresh.';}finally{clearTimeout(timer);}
+}
+function ffInit(){
+ $('ff-spot').onchange=()=>{ffPoint=null;ffLoad();};$('ff-species').onchange=ffLoad;$('ff-refresh').onclick=ffLoad;
+ $('ff-gps').onclick=async()=>{ffCancel();const rev=ffRevision;$('ff-status').textContent='Finding phone GPS…';try{const p=nativeBridge()?.getPosition?await nativeBridge().getPosition():await new Promise((ok,fail)=>navigator.geolocation.getCurrentPosition(ok,fail,{timeout:20000,enableHighAccuracy:true}));if(rev!==ffRevision)return;ffPoint={latitude:p.coords.latitude,longitude:p.coords.longitude};$('ff-spot').value='';ffLoad();}catch{if(rev===ffRevision)$('ff-status').textContent='GPS unavailable. Check permission or choose a saved spot.';}};
+ document.addEventListener('df-tab-change',e=>{if(e.detail.name==='forecast')ffOpen();else ffCancel();});
+}
+ffInit();
+
 function showNetwork(){const online=navigator.onLine;$('network-dot').classList.toggle('online',online);$('network-label').textContent=online?'Online':'Offline';}
 function updateLocationUI(){const lat=draft.latitude,lon=draft.longitude;$('location-value').textContent=Number.isFinite(lat)&&Number.isFinite(lon)?`${lat.toFixed(5)}, ${lon.toFixed(5)}`:'Not captured';$('weather-btn').disabled=!(Number.isFinite(lat)&&Number.isFinite(lon));const w=draft.weather;$('temperature-value').textContent=w&&Number.isFinite(w.temperatureF)?`${Math.round(w.temperatureF)} °F`:'—';$('pressure-value').textContent=w&&Number.isFinite(w.surfaceHpa)?`${(w.surfaceHpa*.0295299830714).toFixed(2)} inHg`:'—';$('conditions-value').textContent=w?.conditions||'—';$('forecast-value').hidden=!w?.forecast;$('forecast-value').textContent=w?.forecast||'';
   const valid=Number.isFinite(lat)&&Number.isFinite(lon);
