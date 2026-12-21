@@ -83,6 +83,10 @@ window.initExplorer=({gps,spots,save})=>{
   map?.remove();map=null;el('map').hidden=true;list.hidden=false;list.replaceChildren();state.textContent='';
  }
  el('form').oninput=clear;
+ el('water').onchange=()=>{
+  if(el('water').value==='Saltwater')el('target').value='saltwater';
+  if(el('water').value==='Freshwater'&&el('target').value==='saltwater')el('target').value='bass';
+ };
  el('gps').onclick=async()=>{
   clear();const rev=revision;state.textContent='Finding GPS…';
   try{const {coords:c}=await gps();if(rev!==revision)return;el('origin').value=c.latitude.toFixed(5)+', '+c.longitude.toFixed(5);state.textContent='GPS ready';}
@@ -139,8 +143,8 @@ window.initExplorer=({gps,spots,save})=>{
   if(rev!==revision)return;
   const [local,osm]=await Promise.allSettled([spots(),discover(start,time)]);
   if(rev!==revision)return;
-  const saved=(local.value||[]).map(s=>({...s,water:s.waterbody,access:[s.access,s.launch].filter(Boolean).join(' · ')}));
-  const rows=candidates([...saved,...sites,...osm.value||[]],start,time,el('water').value,el('access').value);
+  const saved=(local.value||[]).filter(s=>!s.targetSpecies||s.targetSpecies===target||(s.targetSpecies==='both'&&target!=='saltwater')).map(s=>({...s,water:s.waterbody,access:[s.access,s.launch].filter(Boolean).join(' · ')}));
+  const rows=candidates([...saved,...sites,...(osm.value||[])],start,time,el('water').value,el('access').value);
   state.textContent='Checking routes and hourly forecasts…';
   if(rows.length)await Promise.allSettled([routes(start,rows),weather(rows,target)]);
   if(rev!==revision)return;
