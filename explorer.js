@@ -76,11 +76,17 @@ async function weather(rows,target){
  });
 }
 window.initExplorer=({gps,spots,save})=>{
- let revision=0,map;
+ let revision=0,map,pins=[],generation=0;
+ function dispose(){
+  generation++;
+  map?.remove();map=null;
+  el('map').hidden=true;
+  el('view').disabled=false;
+ }
  const state=el('state'),list=el('list');
  function clear(){
   revision++;
-  map?.remove();map=null;el('map').hidden=true;list.hidden=false;list.replaceChildren();state.textContent='';
+  dispose();pins=[];list.hidden=false;list.replaceChildren();state.textContent='';
  }
  el('form').oninput=clear;
  el('water').onchange=()=>{
@@ -92,17 +98,39 @@ window.initExplorer=({gps,spots,save})=>{
   try{const {coords:c}=await gps();if(rev!==revision)return;el('origin').value=c.latitude.toFixed(5)+', '+c.longitude.toFixed(5);state.textContent='GPS ready';}
   catch{if(rev===revision)state.textContent='GPS unavailable. Enter a city or coordinates.';}
  };
- el('show').onclick=()=>{el('map').hidden=true;list.hidden=false;};
- el('view').onclick=()=>{if(map){el('map').hidden=false;map.invalidateSize();el('map').scrollIntoView({block:'center'});}else state.textContent+=' Map unavailable. Use the list.';};
- document.addEventListener('df-tab-change',e=>{if(e.detail.name==='explorer')map?.invalidateSize();});
- function render(rows,target){
-  if(rows.length&&window.L){
-   el('map').hidden=false;
-   map=L.map(el('map'));
-   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(map);
-   map.fitBounds(rows.map(point),{maxZoom:14,padding:[24,24]});
+ el('show').onclick=dispose;
+ document.addEventListener('df-tab-change',e=>{if(e.detail.name!=='explorer')dispose();});
+ el('view').onclick=async()=>{
+  if(!pins.length){state.textContent='Search for fishing spots first. The map needs at least one result.';return;}
+  const id=++generation;
+  el('view').disabled=true;
+  try{
+   await window.dfLoadLeaflet();
+   if(id!==generation)return;
+   const host=el('map');
+   host.hidden=false;
+   await new Promise(resolve=>requestAnimationFrame(resolve));
+   if(id!==generation)return;
+   if(!host.clientWidth||!host.clientHeight)throw Error('No map area');
+   map=L.map(host,{maxZoom:19,zoomAnimation:false});
+   map.fitBounds(pins.map(({s})=>point(s)),{maxZoom:14,padding:[24,24],animate:false});
+   let failures=0;
+   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,keepBuffer:1,attribution:'© OpenStreetMap contributors'})
+    .on('tileerror',()=>{if(id===generation&&++failures===2)state.textContent='Map tiles unavailable. Pins and list remain available. Check your connection and retry.';})
+    .addTo(map);
+   for(const {s,i,details,card} of pins){
+    const label=document.createElement('span');label.textContent=(i+1)+'. '+s.name;
+    L.circleMarker(point(s),{radius:10,color:'#075bbc',fillOpacity:.8}).addTo(map).bindTooltip(label).on('click',()=>{details.open=true;card.scrollIntoView({block:'center'});});
+   }
+   host.scrollIntoView({block:'center'});
+  }catch(err){
+   if(id!==generation)return;
+   dispose();
+   state.textContent='Could not load map. Tap Map to retry or use the list.';
   }
-  el("map").hidden=true;
+ };
+ function render(rows,target){
+  pins=[];
   rows.forEach((s,i)=>{
    const card=document.createElement('article'),details=document.createElement('details');
    card.append(details);list.append(card);
@@ -127,10 +155,7 @@ window.initExplorer=({gps,spots,save})=>{
     try{await save({id:'explorer-'+point(s).join(','),name:s.name.slice(0,100),latitude:s.latitude,longitude:s.longitude,access:s.access||'',launch:'',waterbody:s.water||'',status:'want',targetSpecies:'',updatedAt:new Date().toISOString()});btn.textContent='Saved';}
     catch{btn.textContent='Save failed · retry';btn.disabled=false;}
    };
-   if(map){
-    const label=document.createElement('span');label.textContent=(i+1)+'. '+s.name;
-    L.circleMarker(point(s),{radius:10,color:'#075bbc',fillOpacity:.8}).addTo(map).bindTooltip(label).on('click',()=>{details.open=true;card.scrollIntoView({block:'center'});});
-   }
+   pins.push({s,i,details,card});
   });
  }
  el('form').onsubmit=async e=>{

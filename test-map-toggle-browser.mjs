@@ -30,8 +30,26 @@ try {
  const assert=(v,m)=>{if(!v)throw Error(m);};
 
  await evaluate(`new Promise(resolve=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,t=d.transaction('spots','readwrite');for(const [id,status,latitude,targetSpecies] of [['green','fished',39,'trout'],['yellow','want',40,'bass'],['mixed','want',39.4,'both'],['legacy','fished',39.6]])t.objectStore('spots').put({id,status,latitude,targetSpecies,longitude:-77,name:id,waterbody:'Lake',access:'',launch:''});t.oncomplete=()=>{d.close();resolve()}}})`);
- await evaluate(`new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='./vendor/leaflet.js';s.onload=resolve;s.onerror=reject;document.head.append(s)})`);
- await evaluate(`new Promise(resolve=>{const s=document.createElement('link');s.rel='stylesheet';s.href='./vendor/leaflet.css';s.onload=resolve;document.head.append(s)})`);
+ // Cold start from Explorer before the main map has loaded Leaflet.
+ await evaluate(`(async()=>{
+  document.querySelector('#tab-more').click();
+  document.querySelector('[data-tab="explorer"]').click();
+  const old=window.fetch;
+  window.fetch=async()=>{throw Error('Offline fixture')};
+  try{
+   document.querySelector('#ex-origin').value='39.15,-77.252';
+   await document.querySelector('#ex-form').onsubmit({preventDefault(){}});
+  }finally{window.fetch=old}
+  window.savedBridge=window.DistrictFlatwaterNative;
+  if(!window.DistrictFlatwaterNative)window.DistrictFlatwaterNative={};
+ })()`);
+ for(let i=0;i<3;i++){
+  await evaluate("document.querySelector('#ex-view').click()");
+  await wait("document.querySelectorAll('#ex-map .leaflet-map-pane').length===1 && document.querySelector('#ex-map path') && document.querySelector('#ex-map').clientWidth>0");
+  await evaluate("document.querySelector('#ex-show').click()");
+  assert(await evaluate("!document.querySelector('#ex-map .leaflet-map-pane')"),'List releases the map');
+ }
+ await evaluate("window.DistrictFlatwaterNative=window.savedBridge");
  await click('#tab-map');await click('#df-mode-spots');
  await wait("document.querySelectorAll('.df-map-pin').length===4");
  assert(await evaluate("Array.from(document.querySelectorAll('.df-map-pin'),pin=>pin.textContent).sort().join(',')==='B,T,T+B,★'"),'Target symbols and legacy fallback');

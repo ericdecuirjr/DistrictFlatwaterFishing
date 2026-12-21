@@ -19,7 +19,18 @@ let catches=[],map=null,markers=null,loadingMap=false;
 let markerByKey=new Map();
 let refreshSequence=0;
 let liveSyncMessage='';
-function readCatches(){if(!window.__DF_CATCH_APP_BOOT?.initialized)return Promise.resolve([]);return new Promise((resolve,reject)=>{const request=indexedDB.open(DB_NAME);request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result;if(!db.objectStoreNames.contains(STORE)){db.close();resolve([]);return;}const tx=db.transaction(STORE,'readonly'),get=tx.objectStore(STORE).getAll();get.onsuccess=()=>resolve(get.result||[]);get.onerror=()=>reject(get.error);tx.oncomplete=()=>db.close();};});}
+function readCatches(){if(!window.__DF_CATCH_APP_BOOT?.initialized)return Promise.resolve([]);return new Promise((resolve,reject)=>{const request=indexedDB.open(DB_NAME);request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result;if(!db.objectStoreNames.contains(STORE)){db.close();resolve([]);return;}const tx=db.transaction(STORE,'readonly'),rows=[];
+ const get=tx.objectStore(STORE).openCursor();
+ get.onsuccess=()=>{
+  const cursor=get.result;
+  if(!cursor){resolve(rows);return;}
+  const {photo,...metadata}=cursor.value;
+  rows.push(metadata);
+  cursor.continue();
+ };
+ get.onerror=()=>reject(get.error);
+ tx.onabort=()=>{db.close();reject(tx.error);};
+ tx.oncomplete=()=>db.close();};});}
 function button(id,label,cls='button secondary'){const b=el('button',cls,label);b.id=id;b.type='button';return b;}
 function panel(title){const p=el('div','panel');p.append(el('h3','',title));return p;}
 function screen(name,title,eyebrow){const s=el('section','screen');s.id='screen-'+name;s.hidden=true;const head=el('div','section-title'),inner=el('div');inner.append(el('div','eyebrow',eyebrow),el('h2','',title));head.append(inner);s.append(head);return s;}
@@ -199,12 +210,9 @@ function invalidateMap(){
  if(!map)return;
  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(map)map.invalidateSize({pan:false});}));
 }
-async function loadMap(){
- if(loadingMap)return;
- if(map){await refresh();invalidateMap();return;}
- loadingMap=true;
- const b=$('df-load-map');b.disabled=true;b.textContent='Loading map...';
- try{
+let leafletPending;
+window.dfLoadLeaflet=function(){
+ if(!leafletPending)leafletPending=(async()=>{
   // Native APK bundles Leaflet so marker rendering does not depend on an external JS CDN.
   if(!window.L){
    const local=!!window.DistrictFlatwaterNative;
@@ -212,6 +220,16 @@ async function loadMap(){
    await addScript(local?'./vendor/leaflet.js':'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
   }
   if(!window.L)throw Error('Map library did not initialize');
+ })().finally(()=>{leafletPending=null;});
+ return leafletPending;
+};
+async function loadMap(){
+ if(loadingMap)return;
+ if(map){await refresh();invalidateMap();return;}
+ loadingMap=true;
+ const b=$('df-load-map');b.disabled=true;b.textContent='Loading map...';
+ try{
+  await window.dfLoadLeaflet();
   // Fetch the committed records before deciding where to create the map.
   await refresh();
   const selected=activeLocations();
@@ -295,7 +313,7 @@ function init(){
      window.DistrictFlatwaterMapUtils.groupPins(locs).length+' map pin locations.';
    if(!$('screen-map').hidden)renderLocations();
    if(!$('screen-analytics').hidden)renderAnalytics();
-   // Reconcile against the full authoritative database (including photos)
+   // Reconcile against the full authoritative database (metadata only)
    // after applying the immediate marker update.
    refresh().then(current=>{
      if(!current||$('screen-map').hidden)return;

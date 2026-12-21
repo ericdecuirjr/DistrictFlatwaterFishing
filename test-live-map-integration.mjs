@@ -38,9 +38,13 @@ const indexedDB={
    req.result={
     objectStoreNames:{contains:()=>true},close(){},
     transaction(){
-     const tx={objectStore(){return {getAll(){
-      const get={};
-      queueMicrotask(()=>{get.result=[...saved];get.onsuccess?.();tx.oncomplete?.();});
+     const tx={objectStore(){return {openCursor(){
+      const get={},rows=[...saved];let i=0;
+      function next(){queueMicrotask(()=>{
+       get.result=i<rows.length?{value:rows[i++],continue:next}:null;
+       get.onsuccess?.();if(!get.result)tx.oncomplete?.();
+      });}
+      next();
       return get;
      }};}};
      return tx;
