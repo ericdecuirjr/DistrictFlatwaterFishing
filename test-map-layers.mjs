@@ -5,7 +5,7 @@ import './map-layers.js';
 const {waterRows,accessRows,windRow}=globalThis.layerTests;
 const source=readFileSync('app.js','utf8');
 const api=vm.runInNewContext(source.slice(source.indexOf('const metrics='),source.indexOf(';',source.indexOf('const metrics='))+1)+
- source.slice(source.indexOf('function observation('),source.indexOf('window.dfLayerWater='))+';({observation,metrics,stationUrl:id=>id})');
+ source.slice(source.indexOf('function observation('),source.indexOf("if(typeof window!=='undefined')window.dfLayerWater="))+';({observation,metrics,stationUrl:id=>id})');
 const now=Date.now();
 function reading(code,unit,value,age=0){
  return {geometry:{coordinates:[-77,39]},properties:{monitoring_location_id:'USGS-01234567',parameter_code:code,unit_of_measure:unit,value,time:new Date(now-age).toISOString()}};

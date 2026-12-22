@@ -421,7 +421,7 @@ function observation(p){
  if(code==='00010'&&!['degc','°c','degf','°f'].includes(unit))return;
  return {t,v:code==='00010'&&unit.endsWith('c')?v*1.8+32:v};
 }
-window.dfLayerWater={observation,metrics,stationUrl,
+if(typeof window!=='undefined')window.dfLayerWater={observation,metrics,stationUrl,
  prediction:async id=>tideText(await tideReading({tideId:id},Date.now()))};
 const gaugeCache=new Map();
 async function series(id,days,code='',at=null){
