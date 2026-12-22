@@ -495,14 +495,7 @@ body[data-screen=home] .masthead{gap:6px;background:#103d32}
 .hour-cell strong{font-size:1.08rem}
 .hour-cell small{color:#246077;font-weight:550}
 #find-water{margin:12px 0 0;width:100%;min-height:48px;background:#08634e;color:white;border-radius:12px}
-#tab-log svg{background:#087f68;top:-11px;box-shadow:0 3px 10px #083e3030,0 0 0 4px white}
-#tab-more svg{stroke-width:4;stroke-linecap:round}
-#app-bottom-nav{background:#fffefa}
-#app-bottom-nav .active{color:#006648}
-#app-bottom-nav .active:not(#tab-log) svg{stroke-width:2.5}
 @media(max-width:380px){.home-brief{padding:12px}.home-brief .weather-strip:has(#home-temp:not([hidden])){grid-template-columns:1fr 1fr;grid-auto-flow:row;row-gap:8px}.home-brief .weather-strip:has(#home-temp:not([hidden]))>*:nth-child(3){border:0}}
-#app-bottom-nav #tab-log svg{stroke:white;top:-10px;width:40px;height:40px;padding:6px}
-#app-bottom-nav #tab-log{padding-top:35px}
 #screen-home:has(#home-water:disabled) .weather-strip{display:none}
 #screen-home:has(#home-water:disabled) #find-water{margin:0}
 #screen-home h2,#home-water{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
