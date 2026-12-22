@@ -188,38 +188,58 @@ window.initPlanner=({gps,spots,forecast,get,sites,valid,locate,discover,candidat
     .map(s=>({...s,water:s.waterbody,access:[s.access,s.launch].filter(Boolean).join(' · ')}));
    const pool=[...saved,...(source===1?[]:sites),...(osm.value||[])].filter(s=>s.water!==(target==='saltwater'?'Freshwater':'Saltwater'));
    const rows=candidates(pool,start,limit,water,access,osm.value?.stations);
+   const leads=rows.filter(s=>s.area);
+   function showLeads(){
+    if(id!==revision||!leads.length)return;
+    add(results,'h3','Unverified locations');
+    for(const s of leads){
+     const box=add(results,'details','');
+     add(box,'summary',s.name+' · '+s.distance.toFixed(1)+' mi straight line');
+     add(box,'p',s.originLabel+' · '+[s.water,s.access].filter(Boolean).join(' · '));
+     add(box,'p',s.area?'Map reference only. Find legal access before traveling.':
+      'Travel time or fishing window unconfirmed. Check access and conditions.');
+     const a=add(box,'a','View on map');
+     a.href='https://www.google.com/maps/search/?api=1&query='+s.latitude+','+s.longitude;
+     a.target='_blank';a.rel='noopener noreferrer';
+    }
+   }
    const notes=[start.name||value('origin')];
-   if(osm.value?.warning)notes.push(osm.value.warning);
+   if(osm.value?.summary)notes.push('Before filters · '+osm.value.summary);
    if(osm.status==='rejected')notes.push('Community search unavailable');
    if(local.status==='rejected')notes.push('Saved spots unavailable');
    if(!rows.length){status.textContent=notes.join(' · ')+'. No matches. Try broader filters.';return;}
    status.textContent='Checking both driving legs…';
-   try{await routes(start,rows,true);}catch{if(id===revision)status.textContent='Routes unavailable. Retry to verify the time budget.';return;}
+   const routable=rows.filter(s=>!s.area);
+   try{if(routable.length)await routes(start,routable,true);}catch{notes.push('Routes unavailable');}
    if(id!==revision)return;
-   const viable=rows.flatMap(s=>{
+   const viable=routable.flatMap(s=>{
+    if(!Number.isFinite(s.seconds)||!Number.isFinite(s.back)){leads.push(s);return [];}
     const trip=travel(s,limit,budget);
     return trip?[{...s,...trip}]:[];
    });
    notes.push((rows.length-viable.length)+' outside budget or missing routes');
-   if(!viable.length){status.textContent=notes.join(' · ')+'. Allow at least 30 minutes to fish.';return;}
+   if(!viable.length){status.textContent=notes.join(' · ')+'. No confirmed itinerary.';showLeads();return;}
    status.textContent='Comparing daylight forecasts…';
    const params=new URLSearchParams({latitude:viable.map(s=>s.latitude),longitude:viable.map(s=>s.longitude),
     hourly:'temperature_2m,wind_speed_10m,precipitation_probability,pressure_msl',daily:'sunrise,sunset',
     timezone:'auto',temperature_unit:'fahrenheit',wind_speed_unit:'mph',timeformat:'unixtime',forecast_days:8,past_days:1});
    let data;
    try{data=await get('https://api.open-meteo.com/v1/forecast?'+params);}
-   catch{if(id===revision)status.textContent='Forecast unavailable. Try again later.';return;}
+   catch{data=[];notes.push('Forecast unavailable');}
    if(id!==revision)return;
    const now=Math.ceil(Date.now()/60000)*60;
    const ranked=viable.flatMap((s,i)=>{
     try{
-     const slot=best(s,Array.isArray(data)?data[i]:data,days,target,now);
+     const w=Array.isArray(data)?data[i]:data;
+     if(!w?.hourly?.time?.length||!w.daily?.time?.length){leads.push(s);return [];}
+     const slot=best(s,w,days,target,now);
      return slot?[{...s,...slot}]:[];
-    }catch{return [];}
+    }catch{leads.push(s);return [];}
    }).sort((a,b)=>b.rank-a.rank||a.start-b.start);
    notes.push((viable.length-ranked.length)+' without a forecast or daylight window');
-   status.textContent=ranked.length+' matches · '+notes.join(' · ')+'. Compared up to 24 nearest sites. Flexible departure. Ranking uses 80% weather score ('+target+' group), 20% time fishing. No traffic or setup allowance. Verify species, access, regulations and safety.';
+   status.textContent=ranked.length+' matches · '+notes.join(' · ')+'. Compared up to 48 nearest sites. Flexible departure. Ranking uses 80% weather score ('+target+' group), 20% time fishing. No traffic or setup allowance. Verify species, access, regulations and safety.';
    ranked.forEach((s,i)=>render(s,i,target,species));
+   showLeads();
   }catch{if(id===revision)status.textContent='Search failed. Check your starting point or try coordinates.';}
  };
 };

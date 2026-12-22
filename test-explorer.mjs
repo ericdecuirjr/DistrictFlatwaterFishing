@@ -46,3 +46,24 @@ try{
  assert.match(offline.warning,/OpenStreetMap/);
  assert.equal(candidates([...sites,...offline],origin,30,'','',offline.stations)[0].name,origin.name);
 }finally{globalThis.fetch=original;}
+
+try{
+ const tx={latitude:30.3,longitude:-97.7};
+ globalThis.fetch=async url=>{
+  const feature=(field,value,x)=>({geometry:{x,y:30.3},attributes:{[field]:value}});
+  let data={features:[]};
+  if(url.includes('BoatRamps_Public'))data.features.push(feature('TPWAID','TX1',-97.71));
+  if(url.includes('River_Access'))data.features.push(feature('RACA_site_name','River access',-97.72));
+  if(url.includes('overpass'))data={elements:[{type:'way',id:2,center:{lat:30.3,lon:-97.73},tags:{water:'lake',name:'Test Lake'}}]};
+  if(url.includes('noaa.gov'))throw Error('offline');
+  return {ok:true,json:async()=>data};
+ };
+ const found=await discover(tx,120);
+ assert.match(found.summary,/TPWD ramps 1/);
+ assert.match(found.summary,/TPWD rivers 1/);
+ assert.match(found.summary,/NOAA stations offline/);
+ assert.equal(candidates(found,tx,120,'','Boat')[0].publicBoat,true);
+ assert.equal(candidates(found,tx,120,'','').at(-1).area,true);
+ const many=Array.from({length:60},(_,i)=>({...tx,name:String(i),latitude:30.3+i*.003}));
+ assert.equal(candidates(many,tx,90,'','').length,48);
+}finally{globalThis.fetch=original;}
