@@ -168,6 +168,16 @@ function loadAsset(url,style=false){
 }
 let mapStyleReady=false,overlays,workspace;
 let displayed=[],clusterZoom;
+// Keep Leaflet's hit box, geographic anchor and visible circle concentric.
+function pinIcon(label,variant='',cluster=false){
+ const size=label.length>=3?48:44;
+ const glyph=label==='●'?'dot':label==='★'?'star':label.length>=3?'wide':'letter';
+ const style=cluster?'df-cluster-face':'df-map-pin '+variant;
+ const html='<span class="df-pin-face '+style+'" aria-hidden="true"><span class="df-glyph df-'+glyph+'">'+label+'</span></span>';
+ return L.divIcon({className:cluster?'df-cluster':'df-location-icon',html,
+  iconSize:[size,size],iconAnchor:[size/2,size/2],popupAnchor:[0,-size/2]});
+}
+function pinCount(n){return n>999?'999+':String(n);}
 function clusterPins(){
  if(!map||!markers||clusterZoom===map.getZoom())return;
  const z=clusterZoom=map.getZoom();
@@ -182,7 +192,7 @@ function clusterPins(){
  for(const pins of cells.values()){
   if(pins.length===1){markers.addLayer(pins[0]);continue;}
   const bounds=L.latLngBounds(pins.map(p=>p.getLatLng()));
-  const icon=L.divIcon({className:'df-cluster',html:String(pins.length),iconSize:[42,42]});
+  const icon=pinIcon(pinCount(pins.length),'',true);
   const pin=L.marker(bounds.getCenter(),{icon,title:pins.length+' locations · zoom in'});
   pin.on('click',()=>map?.setView(bounds.getCenter(),Math.min(15,z+3),{animate:false}));
   markers.addLayer(pin);
@@ -202,12 +212,8 @@ function updateMarkers(){
  const groups=mapMode==='catches'?window.DistrictFlatwaterMapUtils.groupPins(filteredLocations()):[];
  for(const group of groups){
    const count=group.items.length;
-   const icon=L.divIcon({
-     className:'df-location-icon',
-     html:'<span class="df-map-pin" aria-hidden="true">'+(count>1?String(count):'●')+'</span>',
-     iconSize:[34,42],iconAnchor:[17,38],popupAnchor:[0,-32]
-   });
-   const marker=L.marker([group.latitude,group.longitude],{icon});
+   const icon=pinIcon(count>1?pinCount(count):'●');
+   const marker=L.marker([group.latitude,group.longitude],{icon,title:count+' saved catch'+(count===1?'':'es')});
    const popup=el('div','df-map-popup');
    popup.append(el('strong','',count+' saved catch'+(count===1?'':'es')+' at this spot'),
      el('div','',group.latitude.toFixed(6)+', '+group.longitude.toFixed(6)));
@@ -223,9 +229,8 @@ function updateMarkers(){
   const popup=el('div');
   popup.append(el('strong','',spot.name),el('p','',status+' · '+spot.waterbody),el('p','','Ideal for: '+label),el('p','',spot.access),el('p','',spot.launch));
   const pinClass=spot.status==='fished'?'df-pin-fished':'df-pin-want';
-  const pin='<span class="df-map-pin '+pinClass+'">'+symbol+'</span>';
   const title=[spot.name,status,label].join(' · ');
-  const icon=L.divIcon({className:'df-location-icon',html:pin,iconSize:[34,42],iconAnchor:[17,38],popupAnchor:[0,-32]});
+  const icon=pinIcon(symbol,pinClass);
   const marker=L.marker([spot.latitude,spot.longitude],{icon,title}).bindPopup(popup,{autoPan:false});
   workspace?.bind(marker,popup,spot.latitude,spot.longitude);
   markerByKey.set('spot:'+spot.id,marker);

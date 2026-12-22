@@ -85,6 +85,20 @@ try {
  await click('#tab-map');await click('#df-mode-spots');
  await wait("document.querySelectorAll('.df-map-pin').length===4");
  assert(await evaluate("Array.from(document.querySelectorAll('.df-map-pin'),pin=>pin.textContent).sort().join(',')==='B,T,T+B,★'"),'Target symbols and legacy fallback');
+ await evaluate(`window.checkMapIcons=selector=>{
+   const icons=[...document.querySelectorAll(selector)];
+   if(!icons.length)throw Error('Missing icons '+selector);
+   for(const icon of icons){
+    const face=icon.querySelector('.df-pin-face'),glyph=face.querySelector('.df-glyph');
+    const r=face.getBoundingClientRect(),g=glyph.getBoundingClientRect();
+    const dx=g.left+g.width/2-r.left-r.width/2,dy=g.top+g.height/2-r.top-r.height/2;
+    if(Math.abs(dx)>1||Math.abs(dy)>1||r.width!==r.height||r.width<40||
+       parseFloat(icon.style.marginLeft)!==-r.width/2||parseFloat(icon.style.marginTop)!==-r.height/2||
+       g.width>r.width-4||g.height>r.height-4)throw Error('Marker geometry '+face.textContent+' '+dx+','+dy);
+   }
+  }`);
+ await sleep(350);
+ await evaluate("window.checkMapIcons('#df-map .df-location-icon')");
  await sleep(400);
  assert(await evaluate("document.querySelector('#df-map').clientHeight>innerHeight*.70"),'Map fills available viewport');
  await evaluate(`(async()=>{
@@ -112,6 +126,7 @@ try {
    const q=s=>document.querySelector(s);
    for(let i=0;i<11;i++)q('#df-map .leaflet-control-zoom-out').click();
    if(!q('.df-cluster'))throw Error('Zoomed-out pins did not group');
+   window.checkMapIcons('#df-map .df-cluster');
    q('.df-cluster').click();
    for(let i=0;i<7;i++)q('#df-map .leaflet-control-zoom-in').click();
    if(document.querySelectorAll('.df-map-pin').length!==4)throw Error('Pins not restored on zoom');
@@ -134,6 +149,7 @@ try {
    await q('#df-layer-update').onclick();
    if(count()!==1||!q('#df-layers').textContent.includes('OpenStreetMap unavailable'))throw Error(q('#df-layers').textContent);
    const canvas=q('#df-map');
+   window.checkMapIcons('#df-map .df-overlay');
    const icon=q('#df-map .df-overlay');
    q('#df-layer-list button').click();
    if(!icon.isConnected||!canvas.contains(icon))throw Error('Popup removed its own layer');
