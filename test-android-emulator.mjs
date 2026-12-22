@@ -77,8 +77,12 @@ function nodeBounds(xml,label){
 }
 function tap(bounds){const [x1,y1,x2,y2]=bounds;adb('shell','input','tap',String(Math.round((x1+x2)/2)),String(Math.round((y1+y2)/2)));}
 async function notificationTitle(){
- shade();
- return until('Visible route notification',()=>nodeBounds(ui(),'Fishing route recording'),35000);
+ // Android animates shade collapse asynchronously after a blocked swipe.
+ // Reopen on each unsuccessful UI poll, preserving the visible-title assertion.
+ return until("Visible route notification",async()=>{
+  shade();await sleep(650);
+  return nodeBounds(ui(),"Fishing route recording");
+ },35000);
 }
 async function stopFromShade(){
  const title=await notificationTitle();
