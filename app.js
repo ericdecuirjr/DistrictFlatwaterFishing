@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.5.2'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.6.0'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '4.5.2';
+const VERSION = '4.6.0';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -1278,9 +1278,9 @@ function fillTackle(){try{const t=JSON.parse(localStorage.getItem('df-last-tackl
 function tab(name){
   const requested=$('screen-'+name)?name:'log';
   document.body.dataset.screen=requested;
- $('screen-name').textContent=({home:'District Flatwater',gallery:'Catch gallery',spots:'Saved spots',map:'Fishing map',more:'More',settings:'Settings',diagnostics:'Diagnostics',analytics:'Catch analytics',forecast:'Fishing Forecast',explorer:'Nearby fishing'})[requested]||'Log catch';
+ $('screen-name').textContent=({home:'District Flatwater',gallery:'Catch gallery',spots:'Saved spots',map:'Fishing map',more:'More',settings:'Settings',diagnostics:'Diagnostics',analytics:'Catch analytics',forecast:'Fishing Forecast',planner:'Best places to fish',explorer:'Nearby fishing'})[requested]||'Log catch';
  if(requested==='log')fishingView(false);
-  const navName=requested==='spots'?'more':['settings','diagnostics','analytics','forecast','explorer'].includes(requested)?'more':requested;
+  const navName=requested==='spots'?'more':['settings','diagnostics','analytics','forecast','explorer','planner'].includes(requested)?'more':requested;
   document.querySelectorAll('main > .screen').forEach(screen=>{screen.hidden=screen.id!=='screen-'+requested;});
   // The branded banner now sits outside main and remains visible on every tab.
   document.querySelectorAll('#app-bottom-nav .bottom-nav-item').forEach(button=>{
@@ -1321,7 +1321,7 @@ async function ffLoad(){
  const rows=h.time.map((s,i)=>{const ms=s*1000;let tide='';if(t)try{tide=tideWindow(t,ms).phase;}catch{}const row={temp:h.temperature_2m?.[i],wind:h.wind_speed_10m?.[i],rain:h.precipitation_probability?.[i],pressure:h.pressure_msl?.[i],previousPressure:h.pressure_msl?.[i-3]};const near=ms-now<6*hourMs;const result=DistrictForecast.score(row,species,{temp:near&&direct?temp?.v:undefined,flowRating:near&&direct?rating(spot,flow):undefined,tide});return {ms,row,tide,...result};}).filter(r=>r.ms>=now-hourMs&&r.value!==null);
  if(!rows.length)throw Error('No usable forecast hours');
  const today=fmt(now,{month:'short',day:'numeric'}),daily=rows.filter(r=>fmt(r.ms,{month:'short',day:'numeric'})===today),current=rows[0],best=[...daily].sort((a,b)=>b.value-a.value)[0]||current;
- status.textContent=(spot?.name||'Phone GPS')+' · '+w.timezone+' · Updated '+fmt(now,{hour:'numeric',minute:'2-digit'});
+ status.textContent=(spot?.name||point.name||'Phone GPS')+' · '+w.timezone+' · Updated '+fmt(now,{hour:'numeric',minute:'2-digit'});
  const overview=ffCard(host,'Fishing suitability');const gauge=node('div','ff-score',best.value+' / 100');overview.append(gauge,node('strong',null,ffLabel(best.value)),node('p',null,'Best remaining hour today · data coverage '+best.coverage+'%. Heuristic estimate, not a catch probability.'));
  const windows=ffCard(host,'Best fishing windows');for(const r of [...daily].sort((a,b)=>b.value-a.value).slice(0,3).sort((a,b)=>a.ms-b.ms))windows.append(node('p',null,fmt(r.ms,{hour:'numeric',minute:'2-digit'})+' – '+fmt(r.ms+hourMs,{hour:'numeric',minute:'2-digit'})+' · '+r.value+'/100'));
  const conditions=ffCard(host,'Conditions at a glance');for(const [label,value] of [['Air temperature',current.row.temp==null?'Unavailable':current.row.temp+' °F'],['Wind',current.row.wind==null?'Unavailable':current.row.wind+' mph'],['Pressure',current.row.pressure==null?'Unavailable':(current.row.pressure*.02953).toFixed(2)+' inHg'],['Rain chance',current.row.rain==null?'Unavailable':current.row.rain+'%'],['Water temperature',temp?temp.v.toFixed(1)+' °F':'Unavailable'],['Flow',flow?flow.v+' cfs':'Unavailable'],['Salinity',sal?sal.v+' ppt':'Unavailable'],['Predicted tide',current.tide||'Unavailable']])conditions.append(node('p',null,label+' · '+value));
@@ -1339,6 +1339,14 @@ function ffInit(){
 }
 ffInit();
 document.addEventListener('df-catch-ready',()=>window.initExplorer({
+ forecast:(site,target)=>{
+  tab('forecast');
+  $('ff-species').value=target;
+  $('ff-spot').replaceChildren(new Option(site.name,site.id||''));
+  ffSpots=site.id?[site]:[];
+  ffPoint=site;
+  ffLoad();
+ },
  spots:spotRows,
  gps:()=>nativeBridge()?.getPosition?nativeBridge().getPosition():new Promise((ok,fail)=>navigator.geolocation.getCurrentPosition(ok,fail,{timeout:15000})),
  save:async record=>{
