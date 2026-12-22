@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import './fishing-forecast.js';
+import './planner.js';
+const {best,travel,dates}=globalThis.plannerTests;
+const day='2026-12-21';
+assert.deepEqual(dates(day,2),['2026-12-26','2026-12-27']);
+assert.deepEqual(dates('2026-12-27',2),['2026-12-27']);
+assert.deepEqual(dates(day,3,'2026-12-25'),['2026-12-25']);
+const trip=travel({seconds:2400,back:3000},60,180);
+assert.deepEqual(trip,{out:40,back:50,fish:90});
+for(const back of [null,3601,undefined])assert.equal(travel({seconds:600,back},60,180),null);
+assert.equal(travel({seconds:600,back:1260},60,60),null);
+const at=h=>Date.parse(day)/1000+h*3600;
+const w={timezone:'UTC',utc_offset_seconds:0,daily:{time:[at(0)],sunrise:[at(7)],sunset:[at(17)]},
+ hourly:{time:Array.from({length:24},(_,i)=>at(i)),temperature_2m:Array(24).fill(55),pressure_msl:Array(24).fill(1000),wind_speed_10m:Array(24).fill(30),precipitation_probability:Array(24).fill(0)}};
+w.hourly.wind_speed_10m.fill(2,11,13);
+const pick=h=>best(trip,w,[day],'trout',at(h));
+assert.equal(pick(6).start,at(11));
+assert.equal(pick(6).end,at(12.5));
+assert.equal(pick(15.5).fish,50);
+assert.equal(pick(16),null);
+w.hourly.temperature_2m.fill(null);
+assert.equal(pick(6),null);
+assert.deepEqual(dates('2026-12-31',1),['2027-01-01']);
+assert.deepEqual(dates('2026-12-31',2),['2027-01-02','2027-01-03']);
+assert.equal(travel({seconds:600,back:1200},60,60).fish,30);
+assert.equal(travel({seconds:600,back:1201},60,60),null);

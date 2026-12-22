@@ -28,6 +28,29 @@ try {
 
 
  const assert=(v,m)=>{if(!v)throw Error(m);};
+ await evaluate(`(async()=>{
+  const q=s=>document.querySelector(s);
+  q('#tab-more').click();
+  q('[data-tab=planner]').click();
+  q('#sp-origin').value='39.15,-77.252';
+  q('#sp-when').selectedIndex=1;
+  q('#sp-source').selectedIndex=2;
+  const old=window.fetch;
+  const t=Date.parse(new Intl.DateTimeFormat('sv-SE').format(new Date())+'T00:00:00Z')/1000+86400;
+  window.fetch=async url=>{
+   if(url.includes('osrm'))return Response.json({sources:[{distance:0}],destinations:[{}, {distance:0}],durations:[[0,2400],[3000,0]],distances:[[0,12000]]});
+   if(url.includes('open-meteo'))return Response.json({timezone:'UTC',utc_offset_seconds:0,daily:{time:[t],sunrise:[t+25200],sunset:[t+61200]},hourly:{time:Array.from({length:24},(_,i)=>t+i*3600),wind_speed_10m:Array(24).fill(5),pressure_msl:Array(24).fill(1000),temperature_2m:Array(24).fill(67),precipitation_probability:Array(24).fill(1)}});
+   throw Error('Offline fixture');
+  };
+  try{
+   await q('#sp-form').onsubmit({preventDefault(){}});
+   if(!q('#sp-results').textContent.includes('90 min fishing'))throw Error(q('#sp-status').textContent);
+   q('#sp-results summary').click();
+   q('#sp-results button:last-child').click();
+   if(!q('#sp-plan').textContent.includes('Clopper Lake'))throw Error('Planner save failed');
+   q('#sp-plan button').click();
+  }finally{window.fetch=old}
+ })()`);
 
  await evaluate(`new Promise(resolve=>{const r=indexedDB.open('district-flatwater-catches-v1');r.onsuccess=()=>{const d=r.result,t=d.transaction('spots','readwrite');for(const [id,status,latitude,targetSpecies] of [['green','fished',39,'trout'],['yellow','want',40,'bass'],['mixed','want',39.4,'both'],['legacy','fished',39.6]])t.objectStore('spots').put({id,status,latitude,targetSpecies,longitude:-77,name:id,waterbody:'Lake',access:'',launch:''});t.oncomplete=()=>{d.close();resolve()}}})`);
  await send('Browser.setPermission',{permission:{name:'geolocation'},setting:'denied',origin:'http://127.0.0.1:8765'});

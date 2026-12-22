@@ -13,7 +13,7 @@ for(const name of destinations){
  assert.ok(nav.includes('id="tab-'+name+'"'),'Missing main navigation '+name);
  assert.ok(nav.includes('data-tab="'+name+'"'),'Missing destination '+name);
 }
-for(const name of ['settings','diagnostics','analytics','forecast','explorer']){
+for(const name of ['settings','diagnostics','analytics','forecast','explorer','planner']){
  if(name!=='analytics')assert.ok(html.includes('id="screen-'+name+'"'));else assert.ok(phase.includes("screen('analytics'"));
  assert.ok(html.includes('data-tab="'+name+'"'),'More hub must link to '+name);
 }
@@ -21,7 +21,7 @@ assert.ok(html.includes('id="screen-more"'));
 assert.ok(!html.includes('class="tabs"'),'Remove old scrolling top menu');
 assert.ok(app.includes("document.querySelectorAll('main > .screen')"));
 assert.ok(app.includes("'df-tab-change'"));
-assert.ok(app.includes("['settings','diagnostics','analytics','forecast','explorer'].includes(requested)?'more':requested"));
+assert.ok(app.includes("['settings','diagnostics','analytics','forecast','explorer','planner'].includes(requested)?'more':requested"));
 assert.ok(phase.includes("document.addEventListener('df-tab-change'"));
 assert.ok(!phase.includes("nav.append(addTab("),'No duplicate phase navigation');
 assert.ok(css.includes('position:fixed;bottom:0'));

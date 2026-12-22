@@ -47,16 +47,17 @@ async function discover(start,time){
   const t=p.tags,c=p.center||p;
   const launch=t.leisure==='slipway';
   return {latitude:c.lat,longitude:c.lon,name:t.name||(launch?'Boat ramp':'Fishing site'),
-   access:launch?'Possible kayak launch':t.man_made==='pier'?'Bank · pier':t.wading==='yes'?'Wading':'Access unknown',
+   access:launch?'Boat ramp · possible kayak launch':t.man_made==='pier'?'Bank · pier':t.wading==='yes'?'Wading':'Access unknown',
    water:t.salt==='yes'?'Saltwater':t.salt==='no'?'Freshwater':'Water unknown',
    url:'https://www.openstreetmap.org/'+p.type+'/'+p.id};
  });
 }
-async function routes(start,rows){
+async function routes(start,rows,roundTrip=false){
  const path=[start,...rows].map(s=>point(s).reverse().join(',')).join(';');
- const data=await get('https://router.project-osrm.org/table/v1/driving/'+path+'?sources=0&annotations=duration,distance');
+ const data=await get('https://router.project-osrm.org/table/v1/driving/'+path+'?annotations=duration,distance'+(roundTrip?'':'&sources=0'));
  rows.forEach((s,i)=>{
   if(data.sources[0].distance<2000&&data.destinations[i+1].distance<2000){
+   if(roundTrip)s.back=data.durations[i+1]?.[0];
    s.seconds=data.durations[0][i+1];
    s.meters=data.distances[0][i+1];
   }
@@ -75,7 +76,8 @@ async function weather(rows,target){
   if(best)Object.assign(rows[j],{score:best.value,best});
  });
 }
-window.initExplorer=({gps,spots,save})=>{
+window.initExplorer=({gps,spots,save,forecast})=>{
+ window.initPlanner?.({gps,spots,forecast,get,sites,valid,locate,discover,candidates,routes});
  let revision=0,map,pins=[],generation=0;
  function dispose(){
   generation++;

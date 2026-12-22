@@ -285,6 +285,39 @@
 <div class="panel forecast-controls"><label for="ff-spot">Fishing location</label><select id="ff-spot"><option value="">Choose saved spot</option></select><button class="button secondary" id="ff-gps" type="button">Use phone GPS</button><label for="ff-species">Target species</label><select id="ff-species"><option value="bass">Bass</option><option value="trout">Trout</option><option value="saltwater">Saltwater (general)</option></select><button class="button primary" id="ff-refresh" type="button">Refresh forecast</button></div>
 <p id="ff-status" role="status" aria-live="polite">Select a location to begin.</p><div id="ff-results"></div>
 </section>
+<section id="screen-planner" class="screen" hidden aria-labelledby="sp-title">
+<style>
+#screen-planner{max-width:740px;margin:auto;overflow-wrap:anywhere}
+#sp-title{background:linear-gradient(transparent,#042b27ee),url('./stream.webp') center/cover;color:white;padding:64px 16px 16px;border-radius:18px}
+#sp-form,#sp-results details,#sp-plan:not(:empty){background:#fcfbf6;color:#123b34;padding:16px;border-radius:16px;margin:12px 0}
+#sp-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#sp-form>*:not(label),#sp-form .wide{grid-column:1/-1}
+#screen-planner :is(input,select,button,a){display:block;width:100%;min-width:0;box-sizing:border-box;min-height:46px;border:1px solid #95b7ac;border-radius:12px;background:white;color:#123b34;font-size:16px;padding:10px;margin-top:5px;text-align:center}
+#screen-planner :is(button,a){background:#086455;color:white;font-weight:600;text-decoration:none}
+#sp-form label,#screen-planner p{color:inherit;font-size:14px;line-height:1.5}
+#sp-results summary{font-size:18px;font-weight:bold;cursor:pointer}
+#sp-results b{float:right;padding:5px;background:#d6edc3;border-radius:8px}
+#sp-results small{display:block;margin-top:8px;font-weight:500}
+</style>
+<h2 id="sp-title">Best Places to Fish</h2>
+<div id="sp-plan"></div>
+<form id="sp-form">
+<label class="wide">Starting point<input required id="sp-origin" placeholder="Town or latitude, longitude"></label>
+<button type="button" id="sp-gps">Use phone GPS</button>
+<label>When<select id="sp-when"><option>Today</option><option>Tomorrow</option><option>This weekend</option><option>Custom date</option></select></label>
+<label>Round trip<select id="sp-budget"><option value="60">1 hour</option><option value="120">2 hours</option><option selected value="180">3h · Quick outing</option><option value="240">4h · Half day</option><option value="480">8h · Full day</option></select></label>
+<label hidden class="wide" id="sp-custom">Date<input type="date" id="sp-date"></label>
+<label>Target<select id="sp-target"><option>Bass</option><option>Smallmouth</option><option>Largemouth</option><option>Trout</option><option>Redfish</option><option>Speckled trout</option><option>Saltwater fish</option></select></label>
+<label>Drive per leg<select id="sp-drive"><option>15</option><option>30</option><option>60</option><option selected>90</option><option>120</option></select> minutes</label>
+<label>Access<select id="sp-access"><option value="">Any access</option><option>Bank</option><option>Wading</option><option>Kayak</option><option>Boat</option></select></label>
+<label>Water<select id="sp-water"><option value="">Both</option><option>Freshwater</option><option>Saltwater</option></select></label>
+<label class="wide">Search<select id="sp-source"><option>Saved and nearby</option><option>Saved only</option><option>Nearby only</option></select></label>
+<small>Search shares origin and candidate coordinates with public routing and weather services. Nearby search uses OpenStreetMap. Specific filters omit unknown tags.</small>
+<button>Find spots</button>
+</form>
+<p role="status" id="sp-status"></p><div id="sp-results"></div>
+<small>© OpenStreetMap contributors · OSRM · Open-Meteo</small>
+</section>
 <section id="screen-explorer" class="screen" hidden>
 <style>
 #screen-explorer{--blue:#0879dc;max-width:740px;margin:auto}
@@ -318,7 +351,7 @@
 </section>
 <section id="screen-more" class="screen" aria-labelledby="more-heading" hidden>
       <div class="section-title"><div><div class="eyebrow">TOOLS & PREFERENCES</div><h2 id="more-heading">More</h2></div></div>
-      <div class="more-navigation"><button type="button" class="more-option" data-tab="explorer"><span class="more-option-icon">◎</span><span class="more-option-copy"><strong>Nearby Fishing Explorer</strong><small>Find fishing spots by drive time</small></span></button><button type="button" class="more-option" data-tab="forecast"><span class="more-option-icon" aria-hidden="true">◉</span><span class="more-option-copy"><strong>Intelligent Fishing Forecast</strong><small>Fishing windows, conditions &amp; tackle</small></span><span class="more-chevron" aria-hidden="true">›</span></button><button type="button" class="more-option" data-tab="spots"><span class="more-option-copy"><strong>Saved fishing spots</strong><small>Places to try, access &amp; kayak launches</small></span></button>
+      <div class="more-navigation"><button type="button" class="more-option" data-tab="planner"><span class="more-option-icon">◷</span><span class="more-option-copy"><strong>Best Places to Fish</strong><small>Rank daylight trips by weather and drive time</small></span></button><button type="button" class="more-option" data-tab="explorer"><span class="more-option-icon">◎</span><span class="more-option-copy"><strong>Nearby Fishing Explorer</strong><small>Find fishing spots by drive time</small></span></button><button type="button" class="more-option" data-tab="forecast"><span class="more-option-icon" aria-hidden="true">◉</span><span class="more-option-copy"><strong>Intelligent Fishing Forecast</strong><small>Fishing windows, conditions &amp; tackle</small></span><span class="more-chevron" aria-hidden="true">›</span></button><button type="button" class="more-option" data-tab="spots"><span class="more-option-copy"><strong>Saved fishing spots</strong><small>Places to try, access &amp; kayak launches</small></span></button>
         <button type="button" class="more-option" data-tab="analytics"><span class="more-option-icon" aria-hidden="true">↗</span><span class="more-option-copy"><strong>Catch analytics</strong><small>Species, seasons and fishing patterns</small></span><span class="more-chevron" aria-hidden="true">›</span></button>
         <button type="button" class="more-option" data-tab="settings">
           <span class="more-option-icon" aria-hidden="true">⚙</span>
@@ -369,7 +402,7 @@
   <script src="./photo-metadata.js" defer></script>
   <script src="./historical-weather.js" defer></script>
   <script src="./fishing-forecast.js" defer></script>
-  <script src="./explorer.js" defer></script><script src="./app.js" defer></script>
+  <script src="./planner.js" defer></script><script src="./explorer.js" defer></script><script src="./app.js" defer></script>
   <script src="./splash.js" defer></script>
   <script src="./map-utils.js" defer></script>
   <script src="./phase3.js" defer></script>
