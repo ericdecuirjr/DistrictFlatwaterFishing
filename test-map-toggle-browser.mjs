@@ -131,6 +131,9 @@ try {
    for(let i=0;i<7;i++)q('#df-map .leaflet-control-zoom-in').click();
    if(document.querySelectorAll('.df-map-pin').length!==4)throw Error('Pins not restored on zoom');
  })()`);
+ await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
+ await wait("document.documentElement.dataset.theme==='dark'");
+ await writeFile('presentation-night-map.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
  // Exercise the actual Leaflet layer controls without contacting third parties.
  await evaluate(`(async()=>{
   const q=s=>document.querySelector(s),old=window.fetch;

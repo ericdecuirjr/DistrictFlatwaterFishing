@@ -28,10 +28,12 @@ async function connect(){
  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(!m.id)return;const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};
  await until('App boot',()=>evaluate('window.__DF_CATCH_APP_BOOT?.initialized===true'));
- assert.equal(await evaluate('window.__DF_CATCH_APP_BOOT.version'),'4.8.3');
+ assert.equal(await evaluate('window.__DF_CATCH_APP_BOOT.version'),'4.8.4');
  assert.equal(await evaluate("window.Capacitor.getPlatform()"),'android');
  assert.equal(await evaluate("window.Capacitor.isPluginAvailable('FishingRoute')"),true);
  assert.equal(await evaluate("window.Capacitor.isPluginAvailable('DistrictPhotoImport')"),true);
+ assert.equal(await evaluate("window.Capacitor.isPluginAvailable('Appearance')"),true);
+ await until("Native appearance matches system",()=>evaluate("!!document.documentElement.dataset.deviceTheme&&document.documentElement.dataset.theme===document.documentElement.dataset.deviceTheme"));
 }
 async function evaluate(expression){
  const id=++seq;

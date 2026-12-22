@@ -6,6 +6,14 @@ import {Geolocation} from '@capacitor/geolocation';
 import {Camera,MediaTypeSelection} from '@capacitor/camera';
 
 if(Capacitor.isNativePlatform()){
+  // Android WebView may report the activity theme instead of the system setting.
+  const appearance=registerPlugin('Appearance');
+  const syncTheme=({dark})=>window.dispatchEvent(new CustomEvent('df-device-theme',{detail:dark}));
+  const readTheme=()=>appearance.current().then(syncTheme).catch(()=>{});
+  appearance.addListener('change',syncTheme).catch(()=>{});
+  readTheme();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)readTheme();});
+
   const meaningfulError=e=>e?.message||e?.code||String(e);
   const fromResult=async result=>{
         const path=result.fileUri?Capacitor.convertFileSrc(result.fileUri):result.webPath;

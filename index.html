@@ -7,9 +7,11 @@
   <meta name="description" content="District Flatwater — privately log catches, photos, location and conditions." />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./branding-logo.svg" />
+  <script src="./theme.js"></script>
   <link rel="stylesheet" href="./styles.css" />
   <title>District Flatwater | Catch Log</title>
   <link rel="stylesheet" href="./phase3.css" />
+  <link rel="stylesheet" href="./theme.css" />
 </head>
 <body data-screen="home">
   <div id="df-launch-splash" class="df-launch-splash" role="status" aria-label="District Flatwater Fishing starting">
@@ -226,6 +228,16 @@
     </section>
     <section id="screen-settings" class="screen" aria-labelledby="settings-heading" hidden>
       <div class="section-title"><div><div class="eyebrow">PREFERENCES</div><h2 id="settings-heading">Settings & backup</h2></div><button class="button secondary compact" type="button" data-tab="more">← More</button></div>
+      <section class="panel appearance-card" aria-labelledby="appearance-title">
+        <h3 id="appearance-title">Appearance</h3>
+        <fieldset id="appearance">
+          <legend class="sr">Choose a color theme</legend>
+          <label><input type="radio" name="theme" value="system" checked/><span>Follow device</span></label>
+          <label><input type="radio" name="theme" value="light"/><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark"/><span>Dark</span></label>
+        </fieldset>
+        <small id="appearance-status" role="status"></small>
+      </section>
       <div class="panel"><h3>Gemini fish identification</h3><p>AI identification requires a secure companion service. Set its HTTPS URL below after deployment. Do not enter an API key here.</p><label for="proxy-url">Gemini service URL</label><input id="proxy-url" type="url" placeholder="https://your-worker.workers.dev" inputmode="url" /><button id="save-proxy" class="button secondary" type="button">Save service URL</button><p class="helper">The Gemini API key belongs in a server-side secret, never in app files or GitHub Pages.</p></div>
       <div class="panel"><h3>Your catch data</h3><p>Backups include your photos, catches, trips, precise GPS routes and saved spots. Keep exported files private. Export backups regularly, especially before changing phones or installing a separate Android APK.</p><p id="backup-status" role="status"></p><button id="protect-storage" type="button" class="button secondary">Request persistent storage</button><div class="stack"><button id="export-btn" class="button secondary" type="button">↓ Export catch backup (JSON)</button><button id="import-btn" class="button ghost" type="button">↑ Import catch backup (JSON)</button></div><input id="import-file" type="file" accept="application/json,.json" hidden/><p class="helper">Import checks the full file, previews the catch count, and adds new catches in one transaction. Existing matching IDs are kept. Backups include saved spots, trips, private GPS locations and photos; store them securely.</p></div>
       <div class="panel"><h3>How weather is recorded</h3><p>Temperature, local surface pressure and conditions come from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> forecasts/models. These values are estimates for the logged location and time, not direct ambient sensor readings. If you're offline, the catch saves without them.</p></div>
@@ -371,7 +383,7 @@
         <button type="button" class="more-option" data-tab="analytics"><span class="more-option-icon" aria-hidden="true">↗</span><span class="more-option-copy"><strong>Catch analytics</strong><small>Species, seasons and fishing patterns</small></span><span class="more-chevron" aria-hidden="true">›</span></button>
         <button type="button" class="more-option" data-tab="settings">
           <span class="more-option-icon" aria-hidden="true">⚙</span>
-          <span class="more-option-copy"><strong>Settings & backup</strong><small>Gemini connection, data export and import</small></span>
+          <span class="more-option-copy"><strong>Settings & backup</strong><small>Appearance, Gemini and backups</small></span>
           <span class="more-chevron" aria-hidden="true">›</span>
         </button>
         <button type="button" class="more-option" data-tab="diagnostics">
