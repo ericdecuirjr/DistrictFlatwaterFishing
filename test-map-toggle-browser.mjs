@@ -38,8 +38,17 @@ try {
   const old=window.fetch;
   const t=Date.parse(new Intl.DateTimeFormat('sv-SE').format(new Date())+'T00:00:00Z')/1000+86400;
   window.fetch=async url=>{
-   if(url.includes('osrm'))return Response.json({sources:[{distance:0}],destinations:[{}, {distance:0}],durations:[[0,2400],[3000,0]],distances:[[0,12000]]});
-   if(url.includes('open-meteo'))return Response.json({timezone:'UTC',utc_offset_seconds:0,daily:{time:[t],sunrise:[t+25200],sunset:[t+61200]},hourly:{time:Array.from({length:24},(_,i)=>t+i*3600),wind_speed_10m:Array(24).fill(5),pressure_msl:Array(24).fill(1000),temperature_2m:Array(24).fill(67),precipitation_probability:Array(24).fill(1)}});
+   if(url.includes('osrm')){
+    const points=new URL(url).pathname.split('/').pop().split(';');
+    const nodes=points.map(()=>({distance:0}));
+    const durations=points.map((_,i)=>points.map((_,j)=>i===j?0:i===0?2400+(j-1)*600:3000));
+    return Response.json({sources:nodes,destinations:nodes,durations,distances:durations.map(row=>row.map(seconds=>seconds*5))});
+   }
+   if(url.includes('open-meteo')){
+    const forecast={timezone:'UTC',utc_offset_seconds:0,daily:{time:[t],sunrise:[t+25200],sunset:[t+61200]},hourly:{time:Array.from({length:24},(_,i)=>t+i*3600),wind_speed_10m:Array(24).fill(5),pressure_msl:Array(24).fill(1000),temperature_2m:Array(24).fill(67),precipitation_probability:Array(24).fill(1)}};
+    const locations=new URL(url).searchParams.get('latitude').split(',');
+    return Response.json(locations.length===1?forecast:locations.map(()=>forecast));
+   }
    throw Error('Offline fixture');
   };
   try{

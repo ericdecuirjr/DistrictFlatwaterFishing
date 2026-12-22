@@ -2,7 +2,7 @@ name: Build District Flatwater Fishing APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/photo-reference-measurement, fix/photo-zoom-fit, fix/s23-original-photo-gps, fix/s23-gps-build-3-8-2, feature/controlled-upgrade-3-9-0, feature/presentation-navigation-3-10-0, feature/trips-quick-catch, feature/delete-trip, feature/saved-spots-measurement, feature/batch-catches, release/4.1.1-reliability, feature/automatic-batch-import, release/4.2.1-gps-reliability, feature/coastal-conditions-4-3, feature/intelligent-forecast-4-4, feature/explorer-4-5, fix/map-launch-4-5-1, fix/map-stability-4-5-2, feature/planner-4-6, feature/map-layers-4-7, feature/home-4-8, feature/plan-4-8-1, feature/map-4-8-2, feature/gallery-4-8-3, feature/theme-4-8-4]
+    branches: [main, feature/photo-reference-measurement, fix/photo-zoom-fit, fix/s23-original-photo-gps, fix/s23-gps-build-3-8-2, feature/controlled-upgrade-3-9-0, feature/presentation-navigation-3-10-0, feature/trips-quick-catch, feature/delete-trip, feature/saved-spots-measurement, feature/batch-catches, release/4.1.1-reliability, feature/automatic-batch-import, release/4.2.1-gps-reliability, feature/coastal-conditions-4-3, feature/intelligent-forecast-4-4, feature/explorer-4-5, fix/map-launch-4-5-1, fix/map-stability-4-5-2, feature/planner-4-6, feature/map-layers-4-7, feature/home-4-8, feature/plan-4-8-1, feature/map-4-8-2, feature/gallery-4-8-3, feature/theme-4-8-4, feature/discovery-490]
 permissions:
   contents: write
 jobs:
