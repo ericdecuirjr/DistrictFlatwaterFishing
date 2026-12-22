@@ -28,7 +28,7 @@ async function connect(){
  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject;});
  ws.onmessage=e=>{const m=JSON.parse(e.data);if(!m.id)return;const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(Error(m.error.message)):p.resolve(m.result);}};
  await until('App boot',()=>evaluate('window.__DF_CATCH_APP_BOOT?.initialized===true'));
- assert.equal(await evaluate('window.__DF_CATCH_APP_BOOT.version'),'4.6.0');
+ assert.equal(await evaluate('window.__DF_CATCH_APP_BOOT.version'),'4.7.0');
  assert.equal(await evaluate("window.Capacitor.getPlatform()"),'android');
  assert.equal(await evaluate("window.Capacitor.isPluginAvailable('FishingRoute')"),true);
  assert.equal(await evaluate("window.Capacitor.isPluginAvailable('DistrictPhotoImport')"),true);
@@ -77,8 +77,12 @@ function nodeBounds(xml,label){
 }
 function tap(bounds){const [x1,y1,x2,y2]=bounds;adb('shell','input','tap',String(Math.round((x1+x2)/2)),String(Math.round((y1+y2)/2)));}
 async function notificationTitle(){
- shade();
- return until('Visible route notification',()=>nodeBounds(ui(),'Fishing route recording'),35000);
+ // Android animates shade collapse asynchronously after a blocked swipe.
+ // Reopen on each unsuccessful UI poll, preserving the visible-title assertion.
+ return until("Visible route notification",async()=>{
+  shade();await sleep(650);
+  return nodeBounds(ui(),"Fishing route recording");
+ },35000);
 }
 async function stopFromShade(){
  const title=await notificationTitle();

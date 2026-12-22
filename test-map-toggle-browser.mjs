@@ -79,6 +79,29 @@ try {
  await click('#tab-map');await click('#df-mode-spots');
  await wait("document.querySelectorAll('.df-map-pin').length===4");
  assert(await evaluate("Array.from(document.querySelectorAll('.df-map-pin'),pin=>pin.textContent).sort().join(',')==='B,T,T+B,★'"),'Target symbols and legacy fallback');
+ // Exercise the actual Leaflet layer controls without contacting third parties.
+ await evaluate(`(async()=>{
+  const q=s=>document.querySelector(s),old=window.fetch;
+  q('#df-layers').open=true;
+  for(let i=0;i<4;i++){
+   q('#df-map .leaflet-control-zoom-in').click();
+   await new Promise(r=>setTimeout(r,280));
+  }
+  const count=()=>document.querySelectorAll('#df-map .df-overlay').length;
+  try{
+   window.fetch=async url=>{
+    if(!String(url).includes('open-meteo'))throw Error('Offline provider');
+    return Response.json({current:{wind_speed_10m:5,wind_direction_10m:90,time:Date.now()/1000}});
+   };
+   q('#layer-access').click();q('#layer-wind').click();
+   await q('#df-layer-update').onclick();
+   if(count()!==1||!q('#df-layers').textContent.includes('OpenStreetMap unavailable'))throw Error(q('#df-layers').textContent);
+   q('#df-layer-list button').click();
+   if(!q('#df-map .leaflet-popup-content').textContent.includes('5 mph'))throw Error('Wind popup missing');
+   q('#layer-wind').click();q('#layer-access').click();
+   if(count())throw Error('Layer markers leaked');
+  }finally{window.fetch=old;q('#df-layers').open=false}
+ })()`);
  assert(await evaluate("getComputedStyle(document.querySelector('.df-pin-fished')).backgroundColor==='rgb(21, 128, 61)'"),'Fished is green');
  assert(await evaluate("getComputedStyle(document.querySelector('.df-pin-want')).backgroundColor==='rgb(250, 204, 21)'"),'Want is yellow');
  assert(await evaluate("document.querySelector('#df-map-filters').hidden"),'Catch filters hidden');
