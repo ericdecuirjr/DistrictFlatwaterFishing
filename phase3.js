@@ -125,6 +125,7 @@ function renderSpotLocations(list,status){
 }
 let requestedSpot=null;
 function setMapMode(mode){
+ workspace?.close();
  mapMode=mode;
  for(const value of ['catches','spots'])$('df-mode-'+value).setAttribute('aria-pressed',String(value===mode));
  $('df-map-heading').textContent=mode==='spots'?'Saved fishing spots map':'Catch map';
@@ -133,6 +134,7 @@ function setMapMode(mode){
  refresh().then(current=>{if(current&&!map&&activeLocations().length&&canLoadMap())loadMap();});
 }
 async function focusSavedPin(record){
+ workspace?.close();
  const lat=window.DistrictFlatwaterMapUtils.coordinate(record.latitude,90);
  const lon=window.DistrictFlatwaterMapUtils.coordinate(record.longitude,180);
  if(lat===null||lon===null)return;
@@ -146,7 +148,7 @@ async function focusSavedPin(record){
    map.setView([lat,lon],15,{animate:false});
    const key=mapMode==='spots'?'spot:'+record.id:window.DistrictFlatwaterMapUtils.pinKey(lat,lon);
    const pin=markerByKey.get(key);
-   if(pin)pin.openPopup();
+   if(pin)pin.showDetails?pin.showDetails():pin.openPopup();
  }));
 }
 function loadAsset(url,style=false){
@@ -164,8 +166,40 @@ function loadAsset(url,style=false){
   document.head.append(tag);
  });
 }
-let mapStyleReady=false,overlays;
+let mapStyleReady=false,overlays,workspace;
+let displayed=[],clusterZoom;
+// Keep Leaflet's hit box, geographic anchor and visible circle concentric.
+function pinIcon(label,variant='',cluster=false){
+ const size=label.length>=3?48:44;
+ const glyph=label==='●'?'dot':label==='★'?'star':label.length>=3?'wide':'letter';
+ const style=cluster?'df-cluster-face':'df-map-pin '+variant;
+ const html='<span class="df-pin-face '+style+'" aria-hidden="true"><span class="df-glyph df-'+glyph+'">'+label+'</span></span>';
+ return L.divIcon({className:cluster?'df-cluster':'df-location-icon',html,
+  iconSize:[size,size],iconAnchor:[size/2,size/2],popupAnchor:[0,-size/2]});
+}
+function pinCount(n){return n>999?'999+':String(n);}
+function clusterPins(){
+ if(!map||!markers||clusterZoom===map.getZoom())return;
+ const z=clusterZoom=map.getZoom();
+ const cells=new Map();
+ for(const pin of displayed){
+  const point=map.project(pin.getLatLng(),z);
+  const key=z>=15||(z>=8&&displayed.length<10)?pin:Math.floor(point.x/38)+','+Math.floor(point.y/38);
+  if(!cells.has(key))cells.set(key,[]);
+  cells.get(key).push(pin);
+ }
+ markers.clearLayers();
+ for(const pins of cells.values()){
+  if(pins.length===1){markers.addLayer(pins[0]);continue;}
+  const bounds=L.latLngBounds(pins.map(p=>p.getLatLng()));
+  const icon=pinIcon(pinCount(pins.length),'',true);
+  const pin=L.marker(bounds.getCenter(),{icon,title:pins.length+' locations · zoom in'});
+  pin.on('click',()=>map?.setView(bounds.getCenter(),Math.min(15,z+3),{animate:false}));
+  markers.addLayer(pin);
+ }
+}
 function releaseMap(){
+ workspace?.detach();displayed=[];clusterZoom=undefined;
  overlays?.detach();
  const old=map;
  map=null;markers=null;markerByKey.clear();
@@ -178,12 +212,8 @@ function updateMarkers(){
  const groups=mapMode==='catches'?window.DistrictFlatwaterMapUtils.groupPins(filteredLocations()):[];
  for(const group of groups){
    const count=group.items.length;
-   const icon=L.divIcon({
-     className:'df-location-icon',
-     html:'<span class="df-map-pin" aria-hidden="true">'+(count>1?String(count):'●')+'</span>',
-     iconSize:[34,42],iconAnchor:[17,38],popupAnchor:[0,-32]
-   });
-   const marker=L.marker([group.latitude,group.longitude],{icon});
+   const icon=pinIcon(count>1?pinCount(count):'●');
+   const marker=L.marker([group.latitude,group.longitude],{icon,title:count+' saved catch'+(count===1?'':'es')});
    const popup=el('div','df-map-popup');
    popup.append(el('strong','',count+' saved catch'+(count===1?'':'es')+' at this spot'),
      el('div','',group.latitude.toFixed(6)+', '+group.longitude.toFixed(6)));
@@ -191,7 +221,7 @@ function updateMarkers(){
      popup.append(el('div','',(record.species||'Unidentified fish')+' · '+niceDate(record.capturedAt)+' · '+window.DistrictFlatwaterMapUtils.sourceLabel(record.locationSource)));
    }
    if(count>12)popup.append(el('div','',(count-12)+' additional catches at this spot'));
-   marker.bindPopup(popup);markerByKey.set(group.key,marker);markers.addLayer(marker);
+   marker.bindPopup(popup,{autoPan:false});workspace?.bind(marker,popup,group.latitude,group.longitude);markerByKey.set(group.key,marker);markers.addLayer(marker);
  }
  for(const spot of (mapMode==='spots'?savedSpotPins:[])){
   const {symbol,label}=spotSymbol(spot);
@@ -199,15 +229,16 @@ function updateMarkers(){
   const popup=el('div');
   popup.append(el('strong','',spot.name),el('p','',status+' · '+spot.waterbody),el('p','','Ideal for: '+label),el('p','',spot.access),el('p','',spot.launch));
   const pinClass=spot.status==='fished'?'df-pin-fished':'df-pin-want';
-  const pin='<span class="df-map-pin '+pinClass+'">'+symbol+'</span>';
   const title=[spot.name,status,label].join(' · ');
-  const icon=L.divIcon({className:'df-location-icon',html:pin,iconSize:[34,42],iconAnchor:[17,38],popupAnchor:[0,-32]});
-  const marker=L.marker([spot.latitude,spot.longitude],{icon,title}).bindPopup(popup);
+  const icon=pinIcon(symbol,pinClass);
+  const marker=L.marker([spot.latitude,spot.longitude],{icon,title}).bindPopup(popup,{autoPan:false});
+  workspace?.bind(marker,popup,spot.latitude,spot.longitude);
   markerByKey.set('spot:'+spot.id,marker);
   markers.addLayer(marker);
  }
 
  markers.addTo(map);
+ if(workspace){displayed=markers.getLayers();clusterZoom=undefined;}
  // Fit only after the visible container has completed layout. A hidden map
  // has zero dimensions, which makes Leaflet choose a world-scale zoom.
  const fittedMarkers=markers;
@@ -217,13 +248,15 @@ function updateMarkers(){
   if(requestedSpot&&mapMode==='spots'){
    const selected=requestedSpot;requestedSpot=null;
    map.setView([selected.latitude,selected.longitude],15,{animate:false});
-   markerByKey.get('spot:'+selected.id)?.openPopup();
+   const pin=markerByKey.get('spot:'+selected.id);
+   if(pin)pin.showDetails?pin.showDetails():pin.openPopup();
    return;
   }
   // Never center on phone GPS or a hard-coded fallback.
   if(mapMode==='spots'&&savedSpotPins.length)map.fitBounds(markers.getBounds().pad(.22),{maxZoom:14,animate:false});
   else if(groups.length===1)map.setView([groups[0].latitude,groups[0].longitude],13,{animate:false});
   else if(groups.length>1)map.fitBounds(markers.getBounds().pad(.22),{maxZoom:14,animate:false});
+  if(workspace)clusterPins();
  }));
 }
 function invalidateMap(){
@@ -244,7 +277,7 @@ window.dfLoadLeaflet=function(){
  })().finally(()=>{leafletPending=null;});
  return leafletPending;
 };
-async function loadMap(){
+async function loadMap(origin){
  if(loadingMap||$('screen-map').hidden)return;
  if(map){await refresh();invalidateMap();return;}
  loadingMap=true;
@@ -254,7 +287,7 @@ async function loadMap(){
   // Fetch the committed records before deciding where to create the map.
   await refresh();
   if($('screen-map').hidden)return;
-  const selected=activeLocations();
+  const selected=origin?[origin]:activeLocations();
   if(!selected.length){
     $('df-map-status').textContent='No saved GPS pins to plot. The map does not substitute the phone location.';
     b.disabled=false;b.textContent='Load interactive map';
@@ -263,6 +296,7 @@ async function loadMap(){
   map=L.map('df-map',{scrollWheelZoom:false,zoomControl:true,zoomAnimation:false});
   map.setView([selected[0].latitude,selected[0].longitude],13,{animate:false});
   overlays?.attach(map);
+  workspace?.attach(map);
   const owner=map;
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,keepBuffer:1,attribution:'&copy; OpenStreetMap contributors'})
    .on('tileerror',()=>{
@@ -278,6 +312,116 @@ async function loadMap(){
   $('df-map-status').textContent='Unable to display map: '+e.message+'. Saved fishing locations remain listed below.';
   b.disabled=false;b.textContent='Try loading map again';
  }finally{loadingMap=false;}
+}
+function mountWorkspace(screen,mp,toggle,filters,list){
+ const canvas=$('df-map'),layers=$('df-layers'),load=$('df-load-map');
+ const header=document.querySelector('.df-sticky-brand-shell'),nav=$('app-bottom-nav');
+ const tools=el('div','map-tools'),dock=el('div','map-dock');
+ const sheet=el('section','map-sheet'),bar=el('div','map-sheet-bar'),title=el('strong');
+ const dismiss=button('df-dismiss','Close'),content=el('div','map-sheet-body');
+ const info=el('div'),directory=el('div'),detail=el('div','map-location');
+ const note=el('div','map-note'),empty=el('div','map-empty');
+ note.setAttribute('role','status');empty.textContent='Choose a saved location or tap GPS to explore nearby water.';
+ const key=el('div','map-key');
+ key.append(el('strong','','Your pins'),el('p','','● Catch · A number groups catches or nearby pins. Tap a group to zoom in.'),
+  el('p','','🟢 Fished · 🟡 Want to try'),el('p','','T Trout · B Bass · T+B Both · ★ Unspecified'),
+  el('strong','','Map layers'),el('p','','Q Gauge · °F Temperature · S Salinity · T Tide · ↑ Downwind · A Fishing access · K Kayak launch'));
+ info.append(key,mp.querySelector('.df-privacy'),$('df-map-source-note'),$('df-map-live-status'));
+ directory.append($('df-map-status'),filters,$('df-open-spots'),list);
+ const showLayers=button('df-show-layers','Layers'),legend=button('df-show-key','Legend');
+ const gps=button('df-center','◎ GPS'),browse=button('df-browse','Locations');
+ gps.setAttribute('aria-label','Center map on my phone location');
+ const panels=[layers,directory,info,detail];
+ const controls=[showLayers,browse,legend];
+ let last,serial=0,timer,position;
+ sheet.id='df-map-sheet';sheet.hidden=true;sheet.setAttribute('aria-labelledby','df-sheet-title');
+ title.id='df-sheet-title';bar.append(title,dismiss);content.append(...panels);sheet.append(bar,content);
+ tools.append(showLayers,legend,gps);dock.append(browse,load);
+ screen.append(canvas,empty,toggle,tools,dock,sheet,note);
+ mp.hidden=true;
+ function resize(){
+  if(screen.hidden)return;
+  screen.style.top=header.offsetHeight+'px';
+  screen.style.bottom=nav.offsetHeight+'px';
+  invalidateMap();
+ }
+ const observer=new ResizeObserver(resize);
+ observer.observe(header);observer.observe(nav);
+ function message(text){
+  clearTimeout(timer);note.textContent=text;
+  timer=setTimeout(()=>{note.textContent='';},4200);
+ }
+ function close(){
+  sheet.hidden=true;layers.open=false;
+  for(const b of controls)b.setAttribute('aria-expanded','false');
+  if(last&&sheet.contains(document.activeElement))last.focus({preventScroll:true});
+  last=null;
+ }
+ function open(panel,label,trigger){
+  if(last&&last===trigger&&!sheet.hidden){close();return;}
+  if(panel!==detail)map?.closePopup();
+  last=trigger;title.textContent=label;
+  for(const b of controls)b.setAttribute('aria-expanded',String(b===trigger));
+  for(const x of panels)x.hidden=x!==panel;
+  layers.open=panel===layers;
+  sheet.hidden=false;content.scrollTop=0;
+  dismiss.focus({preventScroll:true});
+ }
+ for(const b of controls){b.setAttribute('aria-controls',sheet.id);b.setAttribute('aria-expanded','false');}
+ dismiss.onclick=close;
+ showLayers.onclick=()=>open(layers,'Map layers',showLayers);
+ legend.onclick=()=>open(info,'Map legend',legend);
+ browse.onclick=()=>open(directory,mapMode==='spots'?'Saved spots':'Catches & filters',browse);
+ let start;
+ bar.addEventListener('touchstart',e=>{start=e.touches[0].clientY;},{passive:true});
+ bar.addEventListener('touchend',e=>{if(e.changedTouches[0].clientY-start>45)close();},{passive:true});
+ dock.addEventListener('touchstart',e=>{start=e.touches[0].clientY;},{passive:true});
+ dock.addEventListener('touchend',e=>{if(start-e.changedTouches[0].clientY>35)browse.click();},{passive:true});
+ screen.addEventListener('keydown',e=>{if(e.key==='Escape')close();});
+ gps.onclick=async()=>{
+  close();const id=++serial;gps.disabled=true;message('Finding phone GPS…');
+  try{
+   const {coords:c}=await window.dfMapPosition();
+   if(id!==serial||screen.hidden)return;
+   if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude))throw Error();
+   if(!map)await loadMap(c);
+   if(id!==serial||screen.hidden)return;
+   if(!map){message('Map unavailable. Try GPS again when connected.');return;}
+   const point=[c.latitude,c.longitude];
+   map.setView(point,14,{animate:false});
+   position?.remove();
+   position=L.circleMarker(point,{radius:8,color:'#fff',weight:3,fillColor:'#1268d8',fillOpacity:1}).addTo(map);
+   message('Phone position · No saved pins changed');
+  }catch{if(id===serial)message('GPS unavailable. Check location access and try again.');}
+  finally{if(id===serial)gps.disabled=false;}
+ };
+ function bind(pin,popup,lat,lon){
+  pin.unbindPopup();
+  pin.showDetails=()=>{
+   detail.replaceChildren(popup);
+   const link=el('a','button primary','Directions');
+   link.href='https://www.google.com/maps/dir/?api=1&destination='+lat+','+lon;
+   link.target='_blank';link.rel='noopener noreferrer';
+   detail.append(link);
+   open(detail,mapMode==='spots'?'Saved location':'Catch details');
+   overlays.reveal([lat,lon],-sheet.offsetHeight/2);
+   return pin;
+  };
+  pin.on('click',()=>pin.showDetails());
+ }
+ return {resize,close,bind,
+  attach(owner){
+   empty.hidden=true;
+   owner.on('zoomend',clusterPins);
+   owner.on('click',close);
+   owner.on('popupopen',close);
+
+   resize();
+  },
+  detach(){
+   serial++;gps.disabled=false;position=null;empty.hidden=false;
+   close();note.textContent='';clearTimeout(timer);
+  }};
 }
 function init(){
  const main=document.querySelector('main');if(!main)return;
@@ -303,6 +447,7 @@ function init(){
  const list=el('div','df-map-list');list.id='df-map-list';search.append(label,input);locations.append(search,list);
  const back=button('','← More','button secondary compact');analytics.children[0].append(back);back.addEventListener('click',()=>document.querySelector('#tab-more').click());
  main.insertBefore(analytics,$('screen-settings'));main.insertBefore(locations,$('screen-settings'));
+ if(window.dfMapLayers)workspace=mountWorkspace(locations,mp,toggle,search,list);
  $('df-load-map').addEventListener('click',()=>{releaseMap();loadMap();});document.addEventListener('df-spots-changed',refresh);
  input.addEventListener('input',renderLocations);
  for(const [id,title,type] of [['df-map-lure','Filter by bait / lure','text'],['df-map-spot','Filter by spot name','text'],['df-map-favorite','Favorite spots only','checkbox']]){const label=el('label','',title),control=el('input');control.id=id;control.type=type;label.htmlFor=id;search.append(label,control);control.addEventListener('input',renderLocations);}
@@ -321,6 +466,7 @@ function init(){
    }
    if(event.detail?.name==='analytics')renderAnalytics();
    if(event.detail?.name==='map'){
+     workspace?.resize();
      refresh().then(current=>{
        if(!current)return;
        if(map){invalidateMap();return;}

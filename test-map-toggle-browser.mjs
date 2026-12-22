@@ -85,6 +85,52 @@ try {
  await click('#tab-map');await click('#df-mode-spots');
  await wait("document.querySelectorAll('.df-map-pin').length===4");
  assert(await evaluate("Array.from(document.querySelectorAll('.df-map-pin'),pin=>pin.textContent).sort().join(',')==='B,T,T+B,★'"),'Target symbols and legacy fallback');
+ await evaluate(`window.checkMapIcons=selector=>{
+   const icons=[...document.querySelectorAll(selector)];
+   if(!icons.length)throw Error('Missing icons '+selector);
+   for(const icon of icons){
+    const face=icon.querySelector('.df-pin-face'),glyph=face.querySelector('.df-glyph');
+    const r=face.getBoundingClientRect(),g=glyph.getBoundingClientRect();
+    const dx=g.left+g.width/2-r.left-r.width/2,dy=g.top+g.height/2-r.top-r.height/2;
+    if(Math.abs(dx)>1||Math.abs(dy)>1||r.width!==r.height||r.width<40||
+       parseFloat(icon.style.marginLeft)!==-r.width/2||parseFloat(icon.style.marginTop)!==-r.height/2||
+       g.width>r.width-4||g.height>r.height-4)throw Error('Marker geometry '+face.textContent+' '+dx+','+dy);
+   }
+  }`);
+ await sleep(350);
+ await evaluate("window.checkMapIcons('#df-map .df-location-icon')");
+ await sleep(400);
+ assert(await evaluate("document.querySelector('#df-map').clientHeight>innerHeight*.70"),'Map fills available viewport');
+ await evaluate(`(async()=>{
+  const prev=window.dfMapPosition;
+  try{
+   window.dfMapPosition=async()=>{throw Error('Denied')};
+   await document.querySelector('#df-center').onclick();
+   if(!document.querySelector('.map-note').textContent.includes('GPS unavailable'))throw Error('Missing GPS feedback');
+   window.dfMapPosition=async()=>({coords:{latitude:39.4,longitude:-77}});
+   await document.querySelector('#df-center').onclick();
+   if(!document.querySelector('.map-note').textContent.includes('Phone position'))throw Error('GPS centering failed');
+  }finally{window.dfMapPosition=prev;}
+ })()`);
+ await click('#df-show-key');await wait("!document.querySelector('#df-map-sheet').hidden");
+ await click('#df-dismiss');
+ await click('#df-browse');
+ await click('#df-map-list button');
+ await wait("!!document.querySelector('.map-location a[href*=destination]')");
+ await click('#df-dismiss');
+ await click('#df-show-layers');
+ await wait("document.querySelector('#df-layers').open");
+ await click('#df-dismiss');
+ await writeFile('presentation-map-mobile.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+ await evaluate(`(async()=>{
+   const q=s=>document.querySelector(s);
+   for(let i=0;i<11;i++)q('#df-map .leaflet-control-zoom-out').click();
+   if(!q('.df-cluster'))throw Error('Zoomed-out pins did not group');
+   window.checkMapIcons('#df-map .df-cluster');
+   q('.df-cluster').click();
+   for(let i=0;i<7;i++)q('#df-map .leaflet-control-zoom-in').click();
+   if(document.querySelectorAll('.df-map-pin').length!==4)throw Error('Pins not restored on zoom');
+ })()`);
  // Exercise the actual Leaflet layer controls without contacting third parties.
  await evaluate(`(async()=>{
   const q=s=>document.querySelector(s),old=window.fetch;
@@ -102,7 +148,11 @@ try {
    q('#layer-access').click();q('#layer-wind').click();
    await q('#df-layer-update').onclick();
    if(count()!==1||!q('#df-layers').textContent.includes('OpenStreetMap unavailable'))throw Error(q('#df-layers').textContent);
+   const canvas=q('#df-map');
+   window.checkMapIcons('#df-map .df-overlay');
+   const icon=q('#df-map .df-overlay');
    q('#df-layer-list button').click();
+   if(!icon.isConnected||!canvas.contains(icon))throw Error('Popup removed its own layer');
    if(!q('#df-map .leaflet-popup-content').textContent.includes('5 mph'))throw Error('Wind popup missing');
    q('#layer-wind').click();q('#layer-access').click();
    if(count())throw Error('Layer markers leaked');

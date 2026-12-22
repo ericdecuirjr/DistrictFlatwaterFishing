@@ -92,6 +92,15 @@ function install(panel){
  function clear(){
   revision++;controller?.abort();group?.remove();group=null;list.replaceChildren();update.disabled=false;
  }
+ // A programmatic reveal keeps the search results. User pans still retire them.
+ function reveal(point,offsetY=0){
+  const owner=map;
+  if(!owner)return;
+  const pixel=owner.latLngToContainerPoint(point),size=owner.getSize();
+  owner.off('moveend',moved);
+  try{owner.panBy([pixel.x-size.x/2,pixel.y-size.y/2-offsetY],{animate:false});}
+  finally{if(map===owner)owner.on('moveend',moved);}
+ }
  function moved(){
   if(group||update.disabled){
    clear();status.textContent='Map moved. Update this area to reload layers.';
@@ -105,12 +114,18 @@ function install(panel){
   if(row.url){
    const a=add(popup,'a','Open source');a.href=row.url;a.target='_blank';a.rel='noopener noreferrer';
   }
-  const icon=L.divIcon({className:'df-overlay',iconSize:[30,30],iconAnchor:[15,15],
-   html:'<span style="display:grid;place-items:center;border:2px solid white;border-radius:50%;width:30px;height:30px;box-shadow:0 1px 5px #0007;font:bold 15px system-ui;color:white;background:'+color+';transform:rotate('+(row.angle||0)+'deg)">'+symbol+'</span>'});
+  const glyph=row.key==='wind'?
+   '<svg class="df-glyph df-arrow" viewBox="0 0 24 24" style="transform:rotate('+row.angle+'deg)"><path d="M12 21V3M4 11l8-8 8 8"/></svg>':
+   '<span class="df-glyph">'+symbol+'</span>';
+  const icon=L.divIcon({className:'df-overlay',iconSize:[40,40],iconAnchor:[20,20],popupAnchor:[0,-20],
+   html:'<span class="df-pin-face" aria-hidden="true" style="background:'+color+'">'+glyph+'</span>'});
   const marker=L.marker([row.lat,row.lon],{icon,title:label+' · '+row.title,zIndexOffset:-100}).bindPopup(popup,{autoPan:false}).addTo(group);
   const b=control(list,symbol+' '+row.title+' · '+row.lines[0]);
   b.style.cssText='width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;text-align:left;margin:3px 0';
-  b.onclick=()=>{marker.openPopup();map.getContainer().scrollIntoView({block:'center'});};
+  marker.on('popupopen',()=>{
+   if(rev===revision)reveal(marker.getLatLng(),Math.min(105,map.getSize().y*.22));
+  });
+  b.onclick=()=>marker.openPopup();
   if(row.tide){
    const p=add(popup,'p','Checking next tide…');
    marker.once('popupopen',async()=>{
@@ -190,6 +205,7 @@ function install(panel){
   }finally{clearTimeout(timer);if(rev===revision)update.disabled=false;}
  };
  return {
+  reveal,
   attach(owner){map=owner;map.on('moveend',moved);status.textContent='Select layers and update this area.';},
   detach(){clear();map?.off('moveend',moved);map=null;status.textContent='';}
  };

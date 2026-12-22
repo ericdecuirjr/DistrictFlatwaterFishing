@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.8.1'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.8.2'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '4.8.1';
+const VERSION = '4.8.2';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -1348,6 +1348,7 @@ function ffInit(){
  document.addEventListener('df-tab-change',e=>{if(e.detail.name==='forecast')ffOpen();else ffCancel();});
 }
 ffInit();
+window.dfMapPosition=()=>nativeBridge()?.getPosition?nativeBridge().getPosition():new Promise((ok,fail)=>navigator.geolocation.getCurrentPosition(ok,fail,{timeout:15000}));
 document.addEventListener('df-catch-ready',()=>window.initExplorer({
  forecast:(site,target)=>{
   tab('forecast');
@@ -1358,7 +1359,7 @@ document.addEventListener('df-catch-ready',()=>window.initExplorer({
   ffLoad();
  },
  spots:spotRows,
- gps:()=>nativeBridge()?.getPosition?nativeBridge().getPosition():new Promise((ok,fail)=>navigator.geolocation.getCurrentPosition(ok,fail,{timeout:15000})),
+ gps:window.dfMapPosition,
  save:async record=>{
   await new Promise((ok,fail)=>{
    const tx=db.transaction(SPOTS,'readwrite');
