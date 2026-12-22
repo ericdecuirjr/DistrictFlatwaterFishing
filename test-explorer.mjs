@@ -40,4 +40,9 @@ try{
  assert.equal(candidates([{...origin,id:'saved'},origin],origin,60,'','')[0].id,'saved');
  await discover(sites.find(s=>s.name.includes('Cypremort')),30);
  assert.ok(seen.some(u=>u.includes('sonris')));
+ globalThis.fetch=async()=>{throw Error('offline');};
+ const offline=await discover(origin,30);
+ assert.equal(offline.length,0);
+ assert.match(offline.warning,/OpenStreetMap/);
+ assert.equal(candidates([...sites,...offline],origin,30,'','',offline.stations)[0].name,origin.name);
 }finally{globalThis.fetch=original;}
