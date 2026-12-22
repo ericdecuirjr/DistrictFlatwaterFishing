@@ -33,7 +33,7 @@ html[data-theme=dark] #tab-log.active svg{background:#0e6852;stroke:white;box-sh
 html[data-theme=dark] :is(.panel,.home-brief,.more-option,.df-kpi,.recent-catch,.spot-tile,.catch-dialog,#route-dialog,#sp-form,#sp-results details,#sp-plan:not(:empty),#screen-log .form-actions,.plan-tools button,.map-sheet,.df-map-item,#screen-forecast .ff-card){
  background:var(--surface);border-color:var(--edge);color:var(--ink);box-shadow:0 3px 12px #0002
 }
-html[data-theme=dark] :is(.panel p,.helper,.empty,.section-title small,.outlook small,.hydro small,.optional,.recent-catch small,.stats span,.metric-label,.more-option-copy small,.spot-info summary small,.form-section summary small,.photo-placeholder span,.df-kpi span,.df-analysis-note,.df-empty,.df-privacy,.df-map-item small,footer,#appearance-status,#measurement-status,#gallery-stats,#screen-log .journal-head small,#screen-plan small,#df-map-status,#df-map-live-status,#screen-forecast .ff-card small){color:var(--muted)}
+html[data-theme=dark] :is(.panel p,.empty,.section-title small,.outlook small,.hydro small,.optional,.recent-catch small,.stats span,.metric-label,.more-option-copy small,.spot-info summary small,.form-section summary small,.photo-placeholder span,.df-kpi span,.df-analysis-note,.df-empty,.df-privacy,.df-map-item small,footer,#appearance-status,#measurement-status,#gallery-stats,#screen-log .journal-head small,#screen-plan small,#df-map-status,#df-map-live-status,#screen-forecast .ff-card small){color:var(--muted)}
 html[data-theme=dark] :is(label,.empty h3,.form-section>summary,.map-filters>summary,.stats strong,.df-kpi strong,#screen-home .totals .stats strong,#screen-home .totals #latest-date,#plan-title,#screen-plan,#plan-saved summary,#gallery-heading,#log-heading,#screen-gallery .gallery-period,#screen-log .journal-head h3,.photo-placeholder){color:var(--ink)}
 html[data-theme=dark] :is(.eyebrow,.outlook .eyebrow,.more-chevron,.home-rating small,.hour-cell small,#clear-gallery,#screen-plan .v-icon,.hydro a,.outlook a,#gauge-results a,.spot-links .button,#screen-settings a,.catch-dialog a,.df-map-item a,footer a){color:var(--mint)}
 html[data-theme=dark] a:not(.button):not(.leaflet-container a){color:var(--mint)}
@@ -68,7 +68,7 @@ html[data-theme=dark] .hydro svg path[stroke="#146477"]{stroke:var(--mint)}
 html[data-theme=dark] .hydro svg rect[fill="#bde6c8"]{fill:#34584c}
 html[data-theme=dark] .hydro svg circle[fill="#b65a11"]{fill:var(--amber)}
 html[data-theme=dark] :is(#screen-map,#df-map,#route-plot){background:#162d26}
-html[data-theme=dark] .leaflet-tile-pane{filter:brightness(.59) saturate(.75)}
+html[data-theme=dark] .leaflet-tile-pane{filter:brightness(.82) saturate(.75)}
 html[data-theme=dark] :is(#screen-map .df-map-toggle,#screen-map .df-map-toggle button,#screen-map .map-tools .button,#screen-map .map-dock .button,.map-sheet-bar .button,.leaflet-bar a,.leaflet-popup-content-wrapper,.leaflet-popup-tip,.leaflet-control-attribution){background:var(--surface);color:var(--ink);border-color:var(--edge)}
 html[data-theme=dark] #screen-map :is(.df-map-toggle [aria-pressed=true],.map-tools [aria-expanded=true],#df-browse){background:#12634e;color:white}
 html[data-theme=dark] :is(.map-empty,.leaflet-popup-content,.leaflet-control-attribution a,.leaflet-popup-content a){color:var(--mint)}
@@ -79,3 +79,4 @@ html[data-theme=dark] dialog:has([data-role=viewport]),html[data-theme=dark] dia
  background:var(--surface)!important;color:var(--ink)!important;border-color:var(--edge)!important
 }
 html[data-theme=dark] :focus-visible{outline-color:var(--amber)}
+html[data-theme=dark] .helper{color:var(--muted)!important}
