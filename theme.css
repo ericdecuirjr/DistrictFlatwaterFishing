@@ -1,0 +1,81 @@
+/* Shared appearance controls and accessible focus targets */
+.appearance-card h3{margin:0 0 12px}
+#appearance{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:4px;border:1px solid var(--rule);border-radius:16px;background:#eef3ec;padding:4px;min-width:0;margin:0}
+#appearance label{position:relative;display:flex;margin:0;cursor:pointer}
+#appearance input{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#appearance span{flex:1;display:grid;place-items:center;text-align:center;padding:6px;min-height:46px;line-height:1.2;border-radius:12px}
+#appearance input:checked+span{background:#075841;color:white;box-shadow:0 1px 5px #00211625}
+#appearance input:focus-visible+span{outline:3px solid #c68a22;outline-offset:1px}
+#appearance-status{display:block;margin-top:10px;color:#456559}
+#app-bottom-nav .bottom-nav-item.active:not(#tab-log)::after{content:'';height:3px;width:22px;border-radius:4px;background:currentColor;position:absolute;bottom:1px}
+#app-bottom-nav .bottom-nav-item{position:relative}
+#screen-home .ghost.compact,#screen-gallery #clear-gallery,.spot-links .button{min-height:44px}
+#screen-gallery .filters summary,#plan-saved summary,.map-sheet-bar{touch-action:manipulation}
+button,a,summary{ -webkit-tap-highlight-color:#3bb78835 }
+:focus-visible{outline:3px solid #cf982f;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Night palette. Keep photos and map marker artwork in their original colors. */
+:root[data-theme=dark]{
+ --night:#091613;--surface:#12251f;--raised:#1c352e;--edge:#36544a;
+ --ink:#f0f6f2;--muted:#b7cdc4;--mint:#8ae6c4;--amber:#ffda83;
+ --cream:var(--night);--rule:var(--edge);--df-ink:var(--ink);--df-muted:var(--muted);
+ color:var(--ink);background:var(--night);accent-color:var(--mint)
+}
+html[data-theme=dark] body[data-screen]{background:var(--night);color:var(--ink)}
+html[data-theme=dark] :is(.masthead,.df-sticky-brand-shell,.df-launch-splash),
+html[data-theme=dark] body[data-screen] .masthead{background:#0b201c}
+html[data-theme=dark] #app-bottom-nav{background:#0d211c;border-color:var(--edge);box-shadow:0 -4px 22px #0005}
+html[data-theme=dark] .bottom-nav-item{color:var(--muted)}
+html[data-theme=dark] #app-bottom-nav .active{color:var(--mint)}
+html[data-theme=dark] #tab-log svg{box-shadow:0 0 0 4px #0d211c,0 3px 12px #0008}
+html[data-theme=dark] #tab-log.active svg{background:#0e6852;stroke:white;box-shadow:0 0 0 3px #e0ad42}
+html[data-theme=dark] :is(.panel,.home-brief,.more-option,.df-kpi,.recent-catch,.spot-tile,.catch-dialog,#route-dialog,#sp-form,#sp-results details,#sp-plan:not(:empty),#screen-log .form-actions,.plan-tools button,.map-sheet,.df-map-item,#screen-forecast .ff-card){
+ background:var(--surface);border-color:var(--edge);color:var(--ink);box-shadow:0 3px 12px #0002
+}
+html[data-theme=dark] :is(.panel p,.helper,.empty,.section-title small,.outlook small,.hydro small,.optional,.recent-catch small,.stats span,.metric-label,.more-option-copy small,.spot-info summary small,.form-section summary small,.photo-placeholder span,.df-kpi span,.df-analysis-note,.df-empty,.df-privacy,.df-map-item small,footer,#appearance-status,#measurement-status,#gallery-stats,#screen-log .journal-head small,#screen-plan small,#df-map-status,#df-map-live-status,#screen-forecast .ff-card small){color:var(--muted)}
+html[data-theme=dark] :is(label,.empty h3,.form-section>summary,.map-filters>summary,.stats strong,.df-kpi strong,#screen-home .totals .stats strong,#screen-home .totals #latest-date,#plan-title,#screen-plan,#plan-saved summary,#gallery-heading,#log-heading,#screen-gallery .gallery-period,#screen-log .journal-head h3,.photo-placeholder){color:var(--ink)}
+html[data-theme=dark] :is(.eyebrow,.outlook .eyebrow,.more-chevron,.home-rating small,.hour-cell small,#clear-gallery,#screen-plan .v-icon,.hydro a,.outlook a,#gauge-results a,.spot-links .button,#screen-settings a,.catch-dialog a,.df-map-item a,footer a){color:var(--mint)}
+html[data-theme=dark] a:not(.button):not(.leaflet-container a){color:var(--mint)}
+html[data-theme=dark] :is(input,textarea,select):not(#home-water):not([type=range]):not([type=checkbox]):not([type=radio]){
+ color:var(--ink);background:#0b1b17;border-color:#527166
+}
+html[data-theme=dark] :is(input,textarea)::placeholder{color:#a0bbb0;opacity:1}
+html[data-theme=dark] :is(.button.secondary,.button.ghost,.chips button,#log-jumps button,#recent-species button,#log-favorite,#screen-log #trip-tools,#screen-gallery .filters summary,#plan-quick){
+ background:var(--raised);border-color:#48685d;color:var(--ink)
+}
+html[data-theme=dark] :is(.button.primary,#screen-log #save-btn,#find-water,#new-from-gallery,#screen-planner button,#screen-planner a,#appearance input:checked+span){
+ background:#156b55;color:white;border-color:#398c75
+}
+html[data-theme=dark] :is(.chips button[aria-pressed=true],#log-favorite[aria-pressed=true],#gallery-chips [aria-pressed=true]){
+ background:var(--mint);color:#062b21;border-color:var(--mint)
+}
+html[data-theme=dark] :is(.required,#end-trip){color:#ffb7aa}
+html[data-theme=dark] :is(.button.ai,.pill){background:#3b331f;color:var(--amber);border-color:#796636}
+html[data-theme=dark] :is(.more-option-icon,.conditions>div,.forecast,.forecast-grid div,.hydro .forecast-grid div,.gps-entry,.photo-metadata-panel,.historical-weather-panel,.historical-preview-details,.ai-result,.form-guide,.home-backup,#screen-log .photo-well,#appearance,#hourly-strip,#route-controls,#plan-saved,#tide-strip,#df-map-source-note,.df-chart-track,#sp-results b){
+ background:var(--raised);color:var(--ink);border-color:var(--edge)
+}
+html[data-theme=dark] :is(.gps-entry #gps-source,.photo-metadata-panel .metadata-summary,.historical-weather-panel .metadata-summary,.home-rating span,.home-dial small){color:var(--muted)}
+html[data-theme=dark] :is(.weather-strip,.weather-strip>*,#window-pick:not(:empty)){background:transparent;color:var(--ink);border-color:var(--edge)}
+html[data-theme=dark] .home-dial{background:conic-gradient(#67d8ac var(--rating),#30483e 0)}
+html[data-theme=dark] .home-dial strong{background:var(--surface);color:var(--ink)}
+html[data-theme=dark] #home-water option{background:var(--surface);color:white}
+html[data-theme=dark] #screen-plan #plan-search small{color:#fff}
+html[data-theme=dark] :is(#plan-saved summary,.plan-tools button)::after{color:var(--mint)}
+html[data-theme=dark] :is(.hydro .gauge-row,#water-compare,#gauge-results>div,.trip-summary,.trip-effort td,.trip-effort th,.tide-forecast){border-color:var(--edge)}
+html[data-theme=dark] .hydro svg:not(.v-icon){background:#1c352e}
+html[data-theme=dark] .hydro svg path[stroke="#146477"]{stroke:var(--mint)}
+html[data-theme=dark] .hydro svg rect[fill="#bde6c8"]{fill:#34584c}
+html[data-theme=dark] .hydro svg circle[fill="#b65a11"]{fill:var(--amber)}
+html[data-theme=dark] :is(#screen-map,#df-map,#route-plot){background:#162d26}
+html[data-theme=dark] .leaflet-tile-pane{filter:brightness(.59) saturate(.75)}
+html[data-theme=dark] :is(#screen-map .df-map-toggle,#screen-map .df-map-toggle button,#screen-map .map-tools .button,#screen-map .map-dock .button,.map-sheet-bar .button,.leaflet-bar a,.leaflet-popup-content-wrapper,.leaflet-popup-tip,.leaflet-control-attribution){background:var(--surface);color:var(--ink);border-color:var(--edge)}
+html[data-theme=dark] #screen-map :is(.df-map-toggle [aria-pressed=true],.map-tools [aria-expanded=true],#df-browse){background:#12634e;color:white}
+html[data-theme=dark] :is(.map-empty,.leaflet-popup-content,.leaflet-control-attribution a,.leaflet-popup-content a){color:var(--mint)}
+html[data-theme=dark] #df-layers button[aria-pressed=false]{background:var(--raised)!important;color:var(--ink)!important}
+html[data-theme=dark] #df-layers button[aria-pressed=true]{outline:2px solid var(--mint);outline-offset:-2px}
+html[data-theme=dark] #df-diagnostics-slot :is(div,button)[style*="background"],
+html[data-theme=dark] dialog:has([data-role=viewport]),html[data-theme=dark] dialog div:has(>[data-role=zoom-in]){
+ background:var(--surface)!important;color:var(--ink)!important;border-color:var(--edge)!important
+}
+html[data-theme=dark] :focus-visible{outline-color:var(--amber)}

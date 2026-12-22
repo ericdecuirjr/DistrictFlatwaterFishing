@@ -106,6 +106,30 @@ try {
  await evaluate("window.testConditionsOffline=false;window.testSlowA=false;Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});window.dispatchEvent(new Event('online'));");
  await wait(metrics('4 mph','120 cfs'));
  await wait("document.querySelectorAll('.hour-cell').length===12&&document.querySelector('.home-dial')&&document.querySelector('#window-pick').textContent.includes('12 PM')");
+ const scheme=async value=>send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value}]});
+ const expectTheme=value=>wait("document.documentElement.dataset.theme==="+JSON.stringify(value));
+ const capture=async name=>{
+  await sleep(200);
+  if(await evaluate("document.documentElement.scrollWidth>innerWidth"))throw Error('Overflow on '+name);
+  await writeFile('presentation-night-'+name+'.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+ };
+ const settings=async()=>{await click('#tab-more');await click('#screen-more [data-tab=settings]');};
+ await scheme('dark');await expectTheme('dark');await capture('home');
+ await settings();await click('#appearance [value=light]');await expectTheme('light');
+ await scheme('light');await scheme('dark');await sleep(100);await expectTheme('light');
+ await click('#appearance [value=dark]');await scheme('light');await expectTheme('dark');
+ await evaluate('window.scrollTo(0,0)');await capture('settings');
+ await send('Page.reload');await wait("window.__DF_CATCH_APP_BOOT?.initialized&&!document.querySelector('#df-launch-splash')");
+ await expectTheme('dark');
+ await click('#tab-plan');await capture('plan');
+ await click('#plan-search');await capture('planner');
+ await click('#tab-log');await capture('log');
+ await click('#tab-more');await capture('more');
+ await click('#more-gallery');await capture('gallery');
+ await settings();await click('#appearance [value=system]');await expectTheme('light');
+ await scheme('dark');await expectTheme('dark');
+ await scheme('light');await expectTheme('light');
+ console.log('Theme persistence, OS changes, manual override and mobile layouts passed');
  if(errors.length)throw Error(errors.join('; '));
  console.log('Automatic forecast and flow, pressure, location switch, trailhead, missing location, offline recovery passed');
 }finally{clearTimeout(timer);ws?.close();chrome?.kill();server.close();}
