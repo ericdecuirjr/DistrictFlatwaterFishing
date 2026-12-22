@@ -108,6 +108,14 @@ try {
  await wait("document.querySelector('#df-layers').open");
  await click('#df-dismiss');
  await writeFile('presentation-map-mobile.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+ await evaluate(`(async()=>{
+   const q=s=>document.querySelector(s);
+   for(let i=0;i<11;i++)q('#df-map .leaflet-control-zoom-out').click();
+   if(!q('.df-cluster'))throw Error('Zoomed-out pins did not group');
+   q('.df-cluster').click();
+   for(let i=0;i<7;i++)q('#df-map .leaflet-control-zoom-in').click();
+   if(document.querySelectorAll('.df-map-pin').length!==4)throw Error('Pins not restored on zoom');
+ })()`);
  // Exercise the actual Leaflet layer controls without contacting third parties.
  await evaluate(`(async()=>{
   const q=s=>document.querySelector(s),old=window.fetch;
@@ -125,7 +133,10 @@ try {
    q('#layer-access').click();q('#layer-wind').click();
    await q('#df-layer-update').onclick();
    if(count()!==1||!q('#df-layers').textContent.includes('OpenStreetMap unavailable'))throw Error(q('#df-layers').textContent);
+   const canvas=q('#df-map');
+   const icon=q('#df-map .df-overlay');
    q('#df-layer-list button').click();
+   if(!icon.isConnected||!canvas.contains(icon))throw Error('Popup removed its own layer');
    if(!q('#df-map .leaflet-popup-content').textContent.includes('5 mph'))throw Error('Wind popup missing');
    q('#layer-wind').click();q('#layer-access').click();
    if(count())throw Error('Layer markers leaked');

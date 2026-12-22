@@ -399,9 +399,7 @@ function mountWorkspace(screen,mp,toggle,filters,list){
    link.target='_blank';link.rel='noopener noreferrer';
    detail.append(link);
    open(detail,mapMode==='spots'?'Saved location':'Catch details');
-   const pt=map.latLngToContainerPoint([lat,lon]);
-   const y=(canvas.clientHeight-sheet.offsetHeight)/2;
-   if(!document.querySelector('#df-map .df-overlay'))map.panBy([pt.x-canvas.clientWidth/2,pt.y-y],{animate:false});
+   overlays.reveal([lat,lon],-sheet.offsetHeight/2);
    return pin;
   };
   pin.on('click',()=>pin.showDetails());
