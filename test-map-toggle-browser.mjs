@@ -85,6 +85,29 @@ try {
  await click('#tab-map');await click('#df-mode-spots');
  await wait("document.querySelectorAll('.df-map-pin').length===4");
  assert(await evaluate("Array.from(document.querySelectorAll('.df-map-pin'),pin=>pin.textContent).sort().join(',')==='B,T,T+B,★'"),'Target symbols and legacy fallback');
+ await sleep(400);
+ assert(await evaluate("document.querySelector('#df-map').clientHeight>innerHeight*.70"),'Map fills available viewport');
+ await evaluate(`(async()=>{
+  const prev=window.dfMapPosition;
+  try{
+   window.dfMapPosition=async()=>{throw Error('Denied')};
+   await document.querySelector('#df-center').onclick();
+   if(!document.querySelector('.map-note').textContent.includes('GPS unavailable'))throw Error('Missing GPS feedback');
+   window.dfMapPosition=async()=>({coords:{latitude:39.4,longitude:-77}});
+   await document.querySelector('#df-center').onclick();
+   if(!document.querySelector('.map-note').textContent.includes('Phone position'))throw Error('GPS centering failed');
+  }finally{window.dfMapPosition=prev;}
+ })()`);
+ await click('#df-show-key');await wait("!document.querySelector('#df-map-sheet').hidden");
+ await click('#df-dismiss');
+ await click('#df-browse');
+ await click('#df-map-list button');
+ await wait("!!document.querySelector('.map-location a[href*=destination]')");
+ await click('#df-dismiss');
+ await click('#df-show-layers');
+ await wait("document.querySelector('#df-layers').open");
+ await click('#df-dismiss');
+ await writeFile('presentation-map-mobile.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
  // Exercise the actual Leaflet layer controls without contacting third parties.
  await evaluate(`(async()=>{
   const q=s=>document.querySelector(s),old=window.fetch;

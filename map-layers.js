@@ -110,7 +110,7 @@ function install(panel){
   const marker=L.marker([row.lat,row.lon],{icon,title:label+' · '+row.title,zIndexOffset:-100}).bindPopup(popup,{autoPan:false}).addTo(group);
   const b=control(list,symbol+' '+row.title+' · '+row.lines[0]);
   b.style.cssText='width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;text-align:left;margin:3px 0';
-  b.onclick=()=>{marker.openPopup();map.getContainer().scrollIntoView({block:'center'});};
+  b.onclick=()=>{marker.openPopup();};
   if(row.tide){
    const p=add(popup,'p','Checking next tide…');
    marker.once('popupopen',async()=>{
