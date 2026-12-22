@@ -48,7 +48,13 @@ try {
    q('#sp-results summary').click();
    q('#sp-results button:last-child').click();
    if(!q('#sp-plan').textContent.includes('Clopper Lake'))throw Error('Planner save failed');
+   q('#tab-plan').click();
+   if(!q('#plan-itinerary').textContent.includes('Clopper Lake'))throw Error('Missing outing on Plan');
+   q('#plan-saved').open=true;q('#plan-open').click();
    q('#sp-plan button').click();
+   if(q('#plan-itinerary').textContent.includes('Clopper Lake'))throw Error('Stale itinerary');
+   q('#sp-budget').value='480';q('#tab-plan').click();q('#plan-quick').click();
+   if(q('#screen-planner').hidden||q('#sp-when').selectedIndex!==0||q('#sp-budget').value!=='180'||q('#sp-results').childElementCount)throw Error('Quick outing preset');
   }finally{window.fetch=old}
  })()`);
 

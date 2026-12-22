@@ -70,8 +70,15 @@ try {
  await wait(metrics('4 mph','120 cfs'));
  await wait("document.querySelectorAll('.hour-cell').length===12&&document.querySelector('.home-dial')&&document.querySelector('#window-pick').textContent.includes('12 PM')");
  await writeFile('presentation-home-forecast.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
- await click('#tab-planner');
- await wait("!document.querySelector('#screen-planner').hidden&&document.querySelector('#tab-planner').getAttribute('aria-current')==='page'");
+ await click('#tab-plan');
+ await wait("!document.querySelector('#screen-plan').hidden&&document.querySelector('#tab-plan').getAttribute('aria-current')==='page'");
+ await wait("document.querySelector('#plan-count').textContent.includes('saved ·')");
+ await writeFile('presentation-plan-mobile.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
+ for(const dest of ['explorer','forecast','spots','planner']){
+  await click('#screen-plan [data-tab='+dest+']');
+  await wait("!document.querySelector('#screen-"+dest+"').hidden&&document.querySelector('#tab-plan').getAttribute('aria-current')==='page'");
+  await click('#tab-plan');
+ }
  await click('#tab-home');await wait(metrics('4 mph','120 cfs'));
  await wait("document.querySelector('#pressure-val').textContent==='29.53 inHg'");
  await evaluate('window.testSlowA=true');

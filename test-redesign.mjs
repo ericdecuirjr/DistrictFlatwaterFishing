@@ -7,7 +7,7 @@ const html=read('index.html'),app=read('app.js');
 const ids=[...html.matchAll(/ id="([^"]+)"/g)].map(m=>m[1]);
 assert.equal(ids.length,new Set(ids).size);
 for(const [,id] of app.matchAll(/\$\('([^']+)'\)/g))assert(ids.includes(id),id);
-assert.deepEqual(ids.filter(id=>id.startsWith('tab-')),['tab-home','tab-map','tab-log','tab-planner','tab-more']);
+assert.deepEqual(ids.filter(id=>id.startsWith('tab-')),['tab-home','tab-map','tab-log','tab-plan','tab-more']);
 for(const file of ['stream.webp','lake.webp','midday.webp','moonlight.webp']){
  assert(read('build-web.mjs').includes(file)&&read('sw.js').includes(file));
  assert.equal(readFileSync(file).toString('ascii',8,12),'WEBP');
