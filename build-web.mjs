@@ -11,7 +11,7 @@ for(const file of ['leaflet.js','leaflet.css']){
  cpSync(source,out+'/vendor/'+file);
 }
 if(existsSync('node_modules/leaflet/LICENSE'))cpSync('node_modules/leaflet/LICENSE',out+'/vendor/leaflet-LICENSE.txt');
-for(const file of ['stream.webp','lake.webp','midday.webp','moonlight.webp','photo-measurement.mjs','photo-measurement-ui.mjs','index.html','app.js','fishing-forecast.js','explorer.js','planner.js','styles.css','phase3.js','phase3.css','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','android-diagnostics.js','photo-metadata.js','historical-weather.js','branding-logo.svg','map-utils.js','gps-coordinates.js','splash.js']){
+for(const file of ['stream.webp','lake.webp','midday.webp','moonlight.webp','photo-measurement.mjs','photo-measurement-ui.mjs','index.html','app.js','fishing-forecast.js','explorer.js','planner.js','styles.css','map-layers.js','phase3.js','phase3.css','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','android-diagnostics.js','photo-metadata.js','historical-weather.js','branding-logo.svg','map-utils.js','gps-coordinates.js','splash.js']){
  if(!existsSync(file))throw Error('Missing '+file);
  cpSync(file,out+'/'+file);
 }
@@ -22,7 +22,7 @@ for(const size of [192,512]){
 }
 let html=readFileSync(out+'/index.html','utf8');
 if(!html.includes('phase3.css'))html=html.replace('</head>','<link rel="stylesheet" href="./phase3.css" />\n</head>');
-if(!html.includes('phase3.js'))html=html.replace('</body>','<script src="./phase3.js" defer></script>\n</body>');
+if(!html.includes('map-layers.js','phase3.js'))html=html.replace('</body>','<script src="./phase3.js" defer></script>\n</body>');
 if(!html.includes('native-bridge.js'))html=html.replace('</head>','<script src="./native-bridge.js" defer></script>\n</head>');
 if(!html.includes('android-diagnostics.js'))html=html.replace('</head>','<script src="./android-diagnostics.js" defer></script>\n</head>');
 // APK web assets are packaged locally. Do not use website service-worker caching inside the APK:

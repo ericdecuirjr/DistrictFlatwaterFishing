@@ -164,8 +164,9 @@ function loadAsset(url,style=false){
   document.head.append(tag);
  });
 }
-let mapStyleReady=false;
+let mapStyleReady=false,overlays;
 function releaseMap(){
+ overlays?.detach();
  const old=map;
  map=null;markers=null;markerByKey.clear();
  old?.remove();
@@ -261,6 +262,7 @@ async function loadMap(){
   }
   map=L.map('df-map',{scrollWheelZoom:false,zoomControl:true,zoomAnimation:false});
   map.setView([selected[0].latitude,selected[0].longitude],13,{animate:false});
+  overlays?.attach(map);
   const owner=map;
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,keepBuffer:1,attribution:'&copy; OpenStreetMap contributors'})
    .on('tileerror',()=>{
@@ -289,6 +291,7 @@ function init(){
  const provenance=el('p','df-privacy');provenance.id='df-map-source-note';
  provenance.textContent='Catch pins use saved catch GPS. Switch to Saved spots to view planned and fished locations.';
  mp.append(provenance);
+ overlays=window.dfMapLayers?.(mp);
  mp.append(button('df-load-map','Load interactive map'));
  const m=el('div');m.id='df-map';mp.append(m);
  const status=el('div');status.id='df-map-status';mp.append(status);

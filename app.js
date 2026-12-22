@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.6.0'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.7.0'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '4.6.0';
+const VERSION = '4.7.0';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -421,6 +421,8 @@ function observation(p){
  if(code==='00010'&&!['degc','°c','degf','°f'].includes(unit))return;
  return {t,v:code==='00010'&&unit.endsWith('c')?v*1.8+32:v};
 }
+window.dfLayerWater={observation,metrics,stationUrl,
+ prediction:async id=>tideText(await tideReading({tideId:id},Date.now()))};
 const gaugeCache=new Map();
 async function series(id,days,code='',at=null){
  const end=at??Date.now(),start=end-days*dayMs;
