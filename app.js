@@ -2,10 +2,10 @@
 (function districtFlatwaterCatchApp(){
 'use strict';
 if(window.__DF_CATCH_APP_BOOT) return;
-window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.7.0'};
+window.__DF_CATCH_APP_BOOT={initialized:false,version:'4.8.0'};
 /* District Flatwater Fishing — Phase 1. No frameworks or tracking. */
 'use strict';
-const VERSION = '4.7.0';
+const VERSION = '4.8.0';
 const DB_NAME = 'district-flatwater-catches-v1';
 const STORE = 'catches';
 const TRIPS = 'trips';
@@ -557,6 +557,7 @@ function conditionStatus(service,state){
  (boot.conditions??={})[service]={state,at:new Date().toISOString()};
 }
 function waterPanel(s,spots){
+ $('home-temp').hidden=true;
  const detail=$('water-detail'),compare=$('water-compare'),linked=spots.filter(station);
  detail.replaceChildren();compare.replaceChildren();
  $('water-title').textContent=s?.name||'On the water';
@@ -575,6 +576,7 @@ function waterPanel(s,spots){
    clearTimeout(retryTimer);
    const generation=++attempt;
    load.disabled=true;body.textContent='Checking USGS…';
+   $('home-temp').hidden=true;
    $('flow-val').textContent='—';
    conditionStatus('water','Checking');
    try{
@@ -582,6 +584,11 @@ function waterPanel(s,spots){
     const data=await series(station(s),1.125);
     if(!body.isConnected||generation!==attempt)return;
     body.replaceChildren();waterSummary(body,s,data);
+    const temp=data['00010']?.at(-1);
+    if(temp&&temp.t<=Date.now()&&Date.now()-temp.t<=2*hourMs){
+     $('home-temp-val').textContent=Math.round(temp.v)+'°F';
+     $('home-temp').hidden=false;
+    }
     const flow=data['00060'].at(-1);
     const key=flow?'00060':data['00480'].length?'00480':data['00065'].length?'00065':tideId?'00480':'00060';
     const reading=data[key].at(-1);
@@ -1280,9 +1287,9 @@ function fillTackle(){try{const t=JSON.parse(localStorage.getItem('df-last-tackl
 function tab(name){
   const requested=$('screen-'+name)?name:'log';
   document.body.dataset.screen=requested;
- $('screen-name').textContent=({home:'District Flatwater',gallery:'Catch gallery',spots:'Saved spots',map:'Fishing map',more:'More',settings:'Settings',diagnostics:'Diagnostics',analytics:'Catch analytics',forecast:'Fishing Forecast',planner:'Best places to fish',explorer:'Nearby fishing'})[requested]||'Log catch';
+ $('screen-name').textContent=({home:'District Flatwater Fishing',gallery:'Catch gallery',spots:'Saved spots',map:'Fishing map',more:'More',settings:'Settings',diagnostics:'Diagnostics',analytics:'Catch analytics',forecast:'Fishing Forecast',planner:'Best places to fish',explorer:'Nearby fishing'})[requested]||'Log catch';
  if(requested==='log')fishingView(false);
-  const navName=requested==='spots'?'more':['settings','diagnostics','analytics','forecast','explorer','planner'].includes(requested)?'more':requested;
+  const navName=requested==='spots'?'more':['settings','diagnostics','analytics','forecast','explorer','gallery'].includes(requested)?'more':requested;
   document.querySelectorAll('main > .screen').forEach(screen=>{screen.hidden=screen.id!=='screen-'+requested;});
   // The branded banner now sits outside main and remains visible on every tab.
   document.querySelectorAll('#app-bottom-nav .bottom-nav-item').forEach(button=>{
@@ -1775,6 +1782,7 @@ function renderOutlook(spots,trips,catches){
    const selected=ranked[water.selectedIndex];
 
    for(const id of ['wind-val','pressure-val','flow-val'])$(id).textContent='—';
+   $('hourly-strip').replaceChildren();
    $('sky').textContent=$('window-pick').textContent='';
    $('wind-button').disabled=true;
    $('flow-button').disabled=!station(selected?.spot)&&!tideStation(selected?.spot);
@@ -1814,19 +1822,55 @@ function renderOutlook(spots,trips,catches){
  list(true);
 }
 
+function showHomeWeather(c,h,hour,best,day){
+ const pick=$('window-pick'),strip=$('hourly-strip');
+ const clock=time=>{
+  const n=Number(time.slice(11,13));
+  return (n%12||12)+(n<12?' AM':' PM');
+ };
+ if(Number.isFinite(c.wind_speed_10m)&&Number.isFinite(h?.precipitation_probability?.[hour])){
+  // No temperature preference when the angler has selected All species.
+  const target=$('home-target').value;
+  const score=DistrictForecast.score({wind:c.wind_speed_10m,rain:h.precipitation_probability[hour],
+   temp:target?c.temperature_2m:undefined,pressure:c.pressure_msl,previousPressure:h.pressure_msl?.[hour-3]},target);
+  const dial=node('div','home-dial');
+  dial.style.setProperty('--rating',score.value+'%');
+  const number=node('strong',null,score.value);
+  number.append(node('small',null,' / 100'));dial.append(number);
+  pick.append(dial);
+ }
+ const copy=node('div','home-rating');
+ copy.append(node('small',null,pick.childElementCount?'WEATHER RATING NOW':'FISHING OUTLOOK'),
+  node('strong',null,best?(best.time.startsWith(day)?'Today':'Tomorrow')+' · '+clock(best.time)+' – '+clock(best.end):'No daylight pick'),
+  node('span',null,best?'Best daylight hour for wind and rain':'Check the detailed forecast'));
+ pick.append(copy);
+ if(hour<0)return;
+ for(let i=hour;i<Math.min(hour+12,h.time.length);i++){
+  const temp=h.temperature_2m?.[i],rain=h.precipitation_probability?.[i];
+  if(!Number.isFinite(temp))continue;
+  const cell=node('div','hour-cell');
+  cell.append(node('span',null,i===hour?'Now':clock(h.time[i])),
+   node('strong',null,Math.round(i===hour?c.temperature_2m:temp)+'°F'),
+   node('small',null,Number.isFinite(rain)?Math.round(rain)+'% rain':'—'));
+  strip.append(cell);
+ }
+ strip.scrollLeft=0;
+}
+
 async function loadOutlook(point,host,button,retry=false){
  cancelForecast();
  const request=forecastRequest=new AbortController();
  conditionStatus('weather','Checking');
  const timer=setTimeout(()=>request.abort(),12000);
  button.disabled=true;
- $('window-pick').textContent=$('sky').textContent='';
+ $('hourly-strip').replaceChildren();
+  $('window-pick').textContent=$('sky').textContent='';
  $('pressure-val').textContent=$('wind-val').textContent='—';
  host.replaceChildren(node('p',null,'Checking conditions…'));
  const params=new URLSearchParams({
   latitude:point.latitude.toFixed(2),longitude:point.longitude.toFixed(2),
   current:'temperature_2m,wind_speed_10m,weather_code,pressure_msl',
-  hourly:'pressure_msl,precipitation_probability,wind_speed_10m,weather_code',
+  hourly:'temperature_2m,pressure_msl,precipitation_probability,wind_speed_10m,weather_code',
   daily:'sunrise,sunset,temperature_2m_max,temperature_2m_min',
   timezone:'auto',temperature_unit:'fahrenheit',wind_speed_unit:'mph',forecast_days:2,past_days:1
  });
@@ -1869,8 +1913,9 @@ async function loadOutlook(point,host,button,retry=false){
    options.push({time,end:h.time[j+1],rain,wind,score:rain+2*wind});
   }
   const best=options.sort((a,b)=>a.score-b.score)[0];
+  showHomeWeather(c,h,hour,best,day);
   if(best){
-   $('window-pick').textContent='☀  '+(best.time.startsWith(day)?'Today':'Tomorrow')+' · '+best.time.slice(11)+'–'+best.end.slice(11);
+   // The summary above uses this same daylight window.
    host.append(node('strong',null,'Daylight pick'+' · '+(best.time.startsWith(day)?'Today':'Tomorrow')+' '+best.time.slice(11)+'–'+best.end.slice(11)),
     node('p',null,Math.round(best.rain)+'% precipitation · '+Math.round(best.wind)+' mph wind. Based on wind and precipitation only.'));
   }else host.append(node('p',null,'No light-wind, lower-rain daylight hour found through tomorrow.'));
@@ -1880,7 +1925,8 @@ async function loadOutlook(point,host,button,retry=false){
  }catch(e){
   if(forecastRequest===request){
    const offline=navigator.onLine===false;
-   $('window-pick').textContent=$('sky').textContent='';
+   $('hourly-strip').replaceChildren();
+  $('window-pick').textContent=$('sky').textContent='';
    $('pressure-val').textContent=$('wind-val').textContent='—';
    conditionStatus('weather',offline?'Offline':request.signal.aborted?'Timed out':'Unavailable');
    host.replaceChildren(node('p',null,offline?'Offline. Forecast will retry when connected.':'Forecast unavailable. Check your connection and try again.'));
@@ -1904,6 +1950,8 @@ async function renderHome(){
  $('wind-button').disabled=$('flow-button').disabled=true;
  for(const id of ['wind-val','pressure-val','flow-val'])$(id).textContent='—';
  $('sky').textContent=$('window-pick').textContent='';
+ $('hourly-strip')?.replaceChildren();
+ if($('home-temp'))$('home-temp').hidden=true;
  $('home-weather').replaceChildren();
  // Retire the old gauge buttons before yielding to IndexedDB. A fast tap
  // must never load readings into a panel that is about to be replaced.

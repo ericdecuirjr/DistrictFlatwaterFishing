@@ -42,7 +42,10 @@ try {
     const lat=u.searchParams.get('latitude'),a=lat==='39.00';
     if(a&&window.testSlowA)await new Promise(r=>setTimeout(r,1500));
     const time='2026-12-12T12:00';
-    return new Response(JSON.stringify({current:{time,temperature_2m:a?45:55,weather_code:0,wind_speed_10m:a?4:13,pressure_msl:a?1000:1030}}));
+    const hours=Array.from({length:12},(_,i)=>'2026-12-12T'+(12+i)+':00');
+    const hourly={time:hours,temperature_2m:Array(12).fill(a?45:55),wind_speed_10m:Array(12).fill(5),precipitation_probability:Array(12).fill(10),weather_code:Array(12).fill(1)};
+    const daily={time:['2026-12-12'],sunrise:['2026-12-12T07:00'],sunset:['2026-12-12T17:00']};
+    return new Response(JSON.stringify({hourly,daily,current:{time,temperature_2m:a?45:55,weather_code:0,wind_speed_10m:a?4:13,pressure_msl:a?1000:1030}}));
    }
    const id=u.searchParams.get('monitoring_location_id'),time=Date.now()-(id==='USGS-01649000'?3*3600000:60000);
    if(id==='USGS-07387040'){
@@ -65,6 +68,10 @@ try {
  const select=async id=>evaluate("(()=>{const e=document.querySelector('#home-water');e.value="+JSON.stringify(id)+";e.dispatchEvent(new Event('change'));})()");
  const metrics=(wind,flow)=>"document.querySelector('#wind-val').textContent==="+JSON.stringify(wind)+"&&document.querySelector('#flow-val').textContent==="+JSON.stringify(flow);
  await wait(metrics('4 mph','120 cfs'));
+ await wait("document.querySelectorAll('.hour-cell').length===12&&document.querySelector('.home-dial')&&document.querySelector('#window-pick').textContent.includes('12 PM')");
+ await click('#tab-planner');
+ await wait("!document.querySelector('#screen-planner').hidden&&document.querySelector('#tab-planner').getAttribute('aria-current')==='page'");
+ await click('#tab-home');await wait(metrics('4 mph','120 cfs'));
  await wait("document.querySelector('#pressure-val').textContent==='29.53 inHg'");
  await evaluate('window.testSlowA=true');
  await select('e');await select('b');
@@ -90,6 +97,7 @@ try {
  await wait("document.querySelector('#home-weather').textContent.includes('Offline')&&document.querySelector('#water-detail').textContent.includes('Offline')");
  await evaluate("window.testConditionsOffline=false;window.testSlowA=false;Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});window.dispatchEvent(new Event('online'));");
  await wait(metrics('4 mph','120 cfs'));
+ await wait("document.querySelectorAll('.hour-cell').length===12&&document.querySelector('.home-dial')&&document.querySelector('#window-pick').textContent.includes('12 PM')");
  if(errors.length)throw Error(errors.join('; '));
  console.log('Automatic forecast and flow, pressure, location switch, trailhead, missing location, offline recovery passed');
 }finally{clearTimeout(timer);ws?.close();chrome?.kill();server.close();}
