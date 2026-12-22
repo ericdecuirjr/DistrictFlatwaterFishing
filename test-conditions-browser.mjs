@@ -69,6 +69,7 @@ try {
  const metrics=(wind,flow)=>"document.querySelector('#wind-val').textContent==="+JSON.stringify(wind)+"&&document.querySelector('#flow-val').textContent==="+JSON.stringify(flow);
  await wait(metrics('4 mph','120 cfs'));
  await wait("document.querySelectorAll('.hour-cell').length===12&&document.querySelector('.home-dial')&&document.querySelector('#window-pick').textContent.includes('12 PM')");
+ await writeFile('presentation-home-forecast.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
  await click('#tab-planner');
  await wait("!document.querySelector('#screen-planner').hidden&&document.querySelector('#tab-planner').getAttribute('aria-current')==='page'");
  await click('#tab-home');await wait(metrics('4 mph','120 cfs'));
