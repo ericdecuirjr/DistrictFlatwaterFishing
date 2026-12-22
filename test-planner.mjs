@@ -21,3 +21,7 @@ assert.equal(pick(15.5).fish,50);
 assert.equal(pick(16),null);
 w.hourly.temperature_2m.fill(null);
 assert.equal(pick(6),null);
+assert.deepEqual(dates('2026-12-31',1),['2027-01-01']);
+assert.deepEqual(dates('2026-12-31',2),['2027-01-02','2027-01-03']);
+assert.equal(travel({seconds:600,back:1200},60,60).fish,30);
+assert.equal(travel({seconds:600,back:1201},60,60),null);
