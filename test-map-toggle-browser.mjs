@@ -53,6 +53,15 @@ try {
   };
   try{
    await q('#sp-form').onsubmit({preventDefault(){}});
+   const working=window.fetch;
+   for(const failed of ['osrm','open-meteo']){
+    window.fetch=async url=>{if(url.includes(failed))throw Error('Outage');return working(url);};
+    await q('#sp-form').onsubmit({preventDefault(){}});
+    const list=q('#sp-results');
+    if(!list.textContent.includes('Unverified locations')||!list.textContent.includes('Clopper Lake')||list.querySelector('button'))throw Error('Missing fallback for '+failed);
+   }
+   window.fetch=working;
+   await q('#sp-form').onsubmit({preventDefault(){}});
    if(!q('#sp-results').textContent.includes('90 min fishing'))throw Error(q('#sp-status').textContent);
    q('#sp-results summary').click();
    q('#sp-results button:last-child').click();
