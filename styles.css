@@ -500,3 +500,24 @@ body[data-screen=home] .masthead{gap:6px;background:#103d32}
 #screen-home:has(#home-water:disabled) #find-water{margin:0}
 #screen-home h2,#home-water{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
 #home-temp[hidden]+#wind-button{border-left:none}
+
+/* Plan dashboard */
+#screen-plan{max-width:720px;margin:auto;color:#103d32}
+#plan-title{font:800 clamp(1.65rem,7vw,2.15rem)/1.2 system-ui,sans-serif;letter-spacing:-.045em;margin:6px 0 15px}
+.plan-cover{position:relative;isolation:isolate;border-radius:21px;overflow:hidden;background:linear-gradient(0deg,#05291eee,transparent 88%),url('./stream.webp') center 53%/cover,#113e31}
+#plan-search{display:flex;flex-direction:column;align-items:flex-start;justify-content:end;width:100%;min-height:clamp(185px,26vh,248px);padding:82px 18px 21px;text-align:left;color:white;background:none;border:0;border-radius:20px;font:800 clamp(1.28rem,5.7vw,1.75rem)/1.25 system-ui;letter-spacing:-.03em;text-shadow:0 2px 5px #09251f}
+#screen-plan small{display:block;font:500 .84rem/1.4 system-ui;letter-spacing:0;margin-top:4px;color:#4d675e}
+#plan-search small{color:white}
+#plan-quick{position:absolute;top:14px;left:14px;background:#fffdf2;color:#104c36;border:0;min-height:44px;border-radius:30px;padding:10px 16px;font-weight:750;box-shadow:0 3px 8px #10201930}
+#plan-saved,.plan-tools button{width:100%;border:1px solid #dce4da;border-radius:16px;background:#fffef9;box-shadow:0 3px 8px #103d3209;margin:12px 0}
+#plan-saved summary,.plan-tools button{display:flex;align-items:center;text-align:left;gap:14px;padding:15px;cursor:pointer;color:#103d32;font:720 1.05rem/1.2 system-ui;letter-spacing:-.02em}
+#plan-saved summary::-webkit-details-marker{display:none}
+#plan-saved summary:after,.plan-tools button:after{content:'›';margin-left:auto;color:#21684e;font-size:1.55rem}
+#plan-saved summary:after{transform:rotate(90deg)}
+#plan-saved[open] summary:after{transform:rotate(-90deg)}
+#screen-plan .v-icon{flex:none;width:29px;height:29px;color:#087355;stroke-width:1.7}
+#plan-saved{background:#e8f2e9;overflow-wrap:anywhere}
+#plan-itinerary{padding:0 16px;margin:0;line-height:1.6}
+#plan-saved #plan-open{margin:14px 16px;width:calc(100% - 32px)}
+#screen-plan button:active{filter:brightness(.91)}
+#screen-plan :focus-visible{outline:3px solid #e5a33d;outline-offset:-4px}

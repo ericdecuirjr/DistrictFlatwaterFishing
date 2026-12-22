@@ -371,6 +371,37 @@
         </button>
       </div>
     </section>
+    <section id="screen-plan" class="screen" aria-labelledby="plan-title" hidden>
+      <h2 id="plan-title">Plan a trip</h2>
+      <div class="plan-cover">
+        <button type="button" data-tab="planner" id="plan-search">
+          <span>Best places to fish →</span>
+          <small>Compare drive time, daylight and weather</small>
+        </button>
+        <button type="button" id="plan-quick">Quick outing · 3 hours</button>
+      </div>
+      <details id="plan-saved">
+        <summary><svg class="v-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 15l3 3 5-5"/></svg>
+          <span>Planned outing<small id="plan-name">No outing saved</small></span>
+        </summary>
+        <p id="plan-itinerary"></p>
+        <button class="button secondary" data-tab="planner" type="button" id="plan-open">Choose an outing</button>
+      </details>
+      <div class="plan-tools">
+        <button type="button" data-tab="explorer">
+          <svg class="v-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5z"/></svg>
+          <span>Nearby explorer<small>Find fishing access and kayak launches</small></span>
+        </button>
+        <button type="button" data-tab="forecast">
+          <svg class="v-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 19a4 4 0 1 1 1-8 6 6 0 0 1 11 2 3 3 0 0 1 0 6zM6 3v2M2 6l1 1M10 6l1-1"/></svg>
+          <span>Fishing forecast<small>Hourly conditions and seven-day outlook</small></span>
+        </button>
+        <button type="button" data-tab="spots">
+          <svg class="v-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>
+          <span>Saved locations<small id="plan-count">Manage spots and launch details</small></span>
+        </button>
+      </div>
+    </section>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="route-dialog" aria-labelledby="route-title">
@@ -397,7 +428,7 @@
     <button id="tab-log" class="bottom-nav-item" type="button" data-tab="log" aria-label="Log catch">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6v9a5 5 0 0 1-10 0v-4l3 3M16 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 10h6M20 7v6"/></svg><span>Catch</span>
     </button>
-    <button id="tab-planner" class="bottom-nav-item" type="button" data-tab="planner" aria-label="Plan a fishing outing">
+    <button id="tab-plan" class="bottom-nav-item" type="button" data-tab="plan" aria-label="Plan a fishing outing">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M8 15l3 3 5-5"/></svg><span>Plan</span>
     </button>
     <button id="tab-more" class="bottom-nav-item" type="button" data-tab="more" aria-label="More settings and tools">

@@ -61,10 +61,33 @@ window.initPlanner=({gps,spots,forecast,get,sites,valid,locate,discover,candidat
  const el=id=>document.getElementById('sp-'+id);
  const status=el('status'),results=el('results'),form=el('form');
  const key='df-planner-itinerary-v1';
- let revision=0;
+ let revision=0,hubRevision=0;
+ const hub=id=>document.getElementById('plan-'+id);
+ async function counts(){
+  const id=++hubRevision;
+  hub('count').textContent='Manage spots and launch details';
+  try{
+   const rows=await spots();
+   if(id!==hubRevision)return;
+   const wanted=rows.filter(s=>s.status==='want').length;
+   hub('count').textContent=rows.length?rows.length+' saved · '+wanted+' to try':'Add your first fishing spot';
+  }catch{if(id===hubRevision)hub('count').textContent='Open saved locations to retry';}
+ }
+ document.addEventListener('df-spots-changed',()=>{
+  if(!document.getElementById('screen-plan').hidden)counts();
+ });
+ hub('quick').onclick=()=>{
+  el('when').selectedIndex=0;
+  el('when').onchange();
+  el('budget').value='180';
+  reset();
+  hub('search').click();
+  status.textContent='Today · 3 hours including return travel. Check your starting point and filters.';
+ };
  function reset(){revision++;results.replaceChildren();status.textContent='';}
  form.oninput=reset;
  document.addEventListener('df-tab-change',e=>{
+  if(e.detail.name==='plan'){counts();refreshPlan();}
   if(e.detail.name!=='planner'){revision++;if(!results.childElementCount)status.textContent='';}
  });
  const today=()=>new Intl.DateTimeFormat('sv-SE').format(new Date());
@@ -92,12 +115,21 @@ window.initPlanner=({gps,spots,forecast,get,sites,valid,locate,discover,candidat
  function plan(){
   const box=el('plan');box.replaceChildren();
   const saved=localStorage.getItem(key);
+  hub('name').textContent=saved?saved.split(' · ')[0]:'No outing saved';
+  hub('itinerary').textContent=saved||'Choose a result in Best places to fish and tap Plan trip to keep your itinerary here.';
+  hub('open').textContent=saved?'Manage outing':'Choose an outing';
   if(!saved)return;
   add(box,'strong','Planned outing');
   add(box,'p',saved);
   add(box,'button','Clear plan').onclick=()=>{localStorage.removeItem(key);plan();};
  }
- try{plan();}catch{}
+ function refreshPlan(){
+  try{plan();}catch{
+   hub('name').textContent='Storage unavailable';
+   hub('itinerary').textContent='Your saved outing could not be read.';
+  }
+ }
+ refreshPlan();
  function render(s,i,target,species){
   const fmt=t=>new Date(t*1000).toLocaleString('en-US',{timeZone:s.zone,weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   const clock=t=>new Date(t*1000).toLocaleTimeString('en-US',{timeZone:s.zone,hour:'numeric',minute:'2-digit'});
