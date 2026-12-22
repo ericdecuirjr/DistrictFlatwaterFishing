@@ -1,6 +1,8 @@
 (()=>{
 'use strict';
 const sites=[
+ {name:'Morgan Run · Klee Mill Road',latitude:39.466411,longitude:-76.970677,water:'Freshwater',access:'Bank · trout',source:'Maryland DNR',listed:true,url:'https://dnr.maryland.gov/publiclands/pages/central/morganrun.aspx'},
+ {name:'Sherando Lake Recreation Area',latitude:37.9198,longitude:-79.01,water:'Freshwater',access:'Fishing area',source:'Recreation.gov · guide',url:'https://www.recreation.gov/camping/campgrounds/234688'},
  {name:'Cypremort Point State Park',latitude:29.732,longitude:-91.854,water:'Saltwater',access:'Bank · fishing pier',url:'https://www.lastateparks.com/nearby-itineraries/things-to-do-near-cypremort-point-state-park'},
  {name:'Seneca Creek State Park · Clopper Lake',latitude:39.15,longitude:-77.252,water:'Freshwater',access:'Bank · kayak',url:'https://dnr.maryland.gov/publiclands/Pages/parkinfo.aspx?parkname=Seneca+Creek'}
 ];
@@ -11,20 +13,91 @@ function miles(a,b){
  return 7918*Math.asin(Math.min(1,Math.sqrt(Math.sin((a.latitude-b.latitude)*rad/2)**2+
  Math.cos(a.latitude*rad)*Math.cos(b.latitude*rad)*Math.sin((a.longitude-b.longitude)*rad/2)**2)));
 }
-function candidates(rows,start,time,water,access){
+function candidates(rows,start,time,water,access,stations=[]){
  const out=[];
  for(const s of rows){
   if(!valid(s)||water&&water!==s.water||access&&!s.access?.toLowerCase().includes(access.toLowerCase()))continue;
   const distance=miles(start,s);
-  if(distance<=time*1.4&&!out.some(x=>miles(x,s)<.05))out.push({...s,distance});
+  if(distance>time*1.4)continue;
+  const source=s.id?'Saved':s.source||'Park guide';
+  const same=out.find(x=>miles(x,s)<.05&&(x.name===s.name||miles(x,s)<.009));
+  if(same){
+   if(!same.sources.includes(source))same.sources.push(source);
+   if(!same.url&&s.url)same.url=s.url;
+   continue;
+  }
+  out.push({...s,distance,sources:[source]});
  }
- return out.sort((a,b)=>a.distance-b.distance).slice(0,24);
+ return out.sort((a,b)=>a.distance-b.distance).slice(0,24).map(s=>({...s,
+  originLabel:s.sources.join(' + ')+' · '+(s.listed?'Public fishing listed by agency':s.area?'Waterbody center · find legal access':s.publicBoat?'Public boating listed · verify fishing':'Access unverified'),
+  nearby:stationLinks(s,stations)}));
 }
 function rank(rows,time){
  return rows.filter(s=>s.seconds==null||s.seconds<=time*60)
  .sort((a,b)=>Number(a.seconds==null)-Number(b.seconds==null)||(b.score??-1)-(a.score??-1)||a.distance-b.distance);
 }
-if(typeof document==='undefined'){globalThis.exTests={rank,candidates};return;}
+async function discover(start,time){
+ const radius=Math.min(110000,time*2100);
+ const lat=radius/110500,lon=lat/Math.max(.05,Math.cos(start.latitude*Math.PI/180));
+ const box=[Math.max(-180,start.longitude-lon),Math.max(-90,start.latitude-lat),Math.min(180,start.longitude+lon),Math.min(90,start.latitude+lat)];
+ const intersects=([w,s,e,n])=>box[0]<=e&&box[2]>=w&&box[1]<=n&&box[3]>=s;
+ const tasks=[];
+ function run(source,fn){tasks.push({source,promise:fn()});}
+ run('OpenStreetMap',()=>community(start,time));
+ function layer(source,region,url,field,access,water,where='1=1',info=url){
+  if(!intersects(region))return;
+  run(source,async()=>{
+   const params=new URLSearchParams({f:'json',geometry:box.join(','),geometryType:'esriGeometryEnvelope',inSR:4326,outSR:4326,
+    spatialRel:'esriSpatialRelIntersects',where,outFields:field,returnGeometry:true});
+   const data=await get(url+'/query?'+params);
+   if(!Array.isArray(data.features))throw Error('Layer unavailable');
+   return data.features.map(({geometry:g,attributes:a})=>({
+    name:String(a?.[field]||a?.[field.toUpperCase()]||access),latitude:g?.y,longitude:g?.x,access,water,source,url:info,publicBoat:source==='Virginia DWR'
+   })).filter(valid);
+  });
+ }
+ layer('Maryland DNR',[-79.5,38,-75.4,39.8],'https://dnr.geodata.md.gov/dnrdata/rest/services/Fisheries/TroutStockingActivities/MapServer/0',
+  'LOCATION','Trout stocking location','Freshwater','1=1','https://dnr.maryland.gov/fisheries/Pages/trout/stocking.aspx');
+ layer('Virginia DWR',[-83.8,36.5,-75.2,39.5],'https://services.dwr.virginia.gov/arcgis/rest/services/Public/BoatingAccessSites/FeatureServer/0',
+  'SITENAME','Boat access · possible kayak launch','Water unknown');
+ layer('Louisiana SONRIS',[-94.1,28.8,-88.7,33.1],'https://sonris-gis.dnr.la.gov/arcgis/rest/services/DNRSvc/COMMON/MapServer/5',
+  'GNISNAME','Boat ramp · possible kayak launch','Water unknown');
+ layer('US Forest Service',[-180,17,-65,72],'https://apps.fs.usda.gov/ArcX/rest/services/EDW/EDW_RecreationAreaActivities_01/MapServer/0',
+  'recareaname','Fishing area','Water unknown',"activityname LIKE '%Fishing%'");
+ // Stations are context only. Never route to a monitoring site as an access point.
+ if(intersects([-180,17,-65,72])){
+  run('USGS',async()=>{
+   const data=await get('https://api.waterdata.usgs.gov/ogcapi/v1/collections/monitoring-locations/items?f=json&agency_code=USGS&site_type_code=ST&limit=500&bbox='+box.map(x=>x.toFixed(5)).join(','));
+   return data.features.map(f=>({latitude:f.geometry?.coordinates?.[1],longitude:f.geometry?.coordinates?.[0],
+    station:'USGS',code:String(f.id||f.properties?.monitoring_location_number).replace(/^USGS-/,'')})).filter(s=>valid(s)&&/^\d{5,15}$/.test(s.code));
+  });
+  run('NOAA',async()=>{
+   const data=await get('https://api.tidesandcurrents.noaa.gov/mdapi/prod/webapi/stations.json?type=waterlevels');
+   return data.stations.map(s=>({latitude:s.lat,longitude:s.lng,station:'NOAA',code:String(s.id)})).filter(s=>valid(s)&&/^\d{7}$/.test(s.code));
+  });
+ }
+ const settled=await Promise.allSettled(tasks.map(t=>t.promise));
+ const all=settled.flatMap(r=>r.value||[]),rows=all.filter(s=>!s.station);
+ rows.stations=all.filter(s=>s.station);
+ const failed=tasks.filter((_,i)=>settled[i].status==='rejected').map(t=>t.source);
+ rows.warning=failed.length?'Unavailable: '+failed.join(', ')+'. ':'';
+ return rows;
+}
+function stationLinks(s,stations=[]){
+ const links=[];
+ for(const type of ['USGS','NOAA']){
+  let nearest,distance=10;
+  for(const p of stations){
+   if(p.station!==type)continue;
+   const d=miles(s,p);
+   if(d<distance){distance=d;nearest=p;}
+  }
+  if(nearest)links.push([type+' '+nearest.code+' · '+distance.toFixed(1)+' mi away',
+   type==='USGS'?'https://waterdata.usgs.gov/monitoring-location/USGS-'+nearest.code+'/':'https://tidesandcurrents.noaa.gov/stationhome.html?id='+nearest.code]);
+ }
+ return links;
+}
+if(typeof document==='undefined'){globalThis.exTests={rank,candidates,discover,stationLinks,sites};return;}
 const el=id=>document.getElementById('ex-'+id);
 async function get(url){
  const r=await fetch(url,{signal:AbortSignal.timeout(12500)});
@@ -39,15 +112,16 @@ async function locate(q){
  const [p]=await get('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q));
  return {latitude:+p.lat,longitude:+p.lon,name:p.display_name};
 }
-async function discover(start,time){
+async function community(start,time){
  const around='(around:'+Math.round(Math.min(110000,time*2100))+','+point(start)+')';
- const query='[out:json][timeout:10];(nwr[leisure~"^(fishing|slipway)$"]'+around+';nwr[fishing=yes][man_made=pier]'+around+';);out center 300;';
+ const query='[out:json][timeout:10];(nwr[leisure~"^(fishing|slipway)$"]'+around+';nwr[fishing~"^(yes|designated|permissive)$"]'+around+';);out center 300;';
  const data=await get('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(query));
- return data.elements.filter(({tags:t})=>!['private','no','customers'].includes(t.access)&&t.fishing!=='no').map(p=>{
+ if(data.remark&&!data.elements?.length)throw Error('Incomplete community search');
+ return data.elements.filter(({tags:t,type})=>!['private','no','customers','permit','members'].includes(t.access)&&!['no','private'].includes(t.fishing)&&(t.leisure||t.man_made==='pier'||type==='node'||t.name)).map(p=>{
   const t=p.tags,c=p.center||p;
   const launch=t.leisure==='slipway';
-  return {latitude:c.lat,longitude:c.lon,name:t.name||(launch?'Boat ramp':'Fishing site'),
-   access:launch?'Boat ramp · possible kayak launch':t.man_made==='pier'?'Bank · pier':t.wading==='yes'?'Wading':'Access unknown',
+  return {source:'OpenStreetMap',latitude:c.lat,longitude:c.lon,area:!!p.center&&!!(t.water||t.waterway||t.natural==='water'||t.landuse==='reservoir'),name:t.name||(launch?'Boat ramp' :'Fishing site'),
+   access:launch?'Boat ramp · possible kayak launch':t.man_made==='pier'?'Bank · pier':t.highway==='path'?'Trail · check shoreline access':t.wading==='yes'?'Wading':'Access unknown',
    water:t.salt==='yes'?'Saltwater':t.salt==='no'?'Freshwater':'Water unknown',
    url:'https://www.openstreetmap.org/'+p.type+'/'+p.id};
  });
@@ -143,6 +217,7 @@ window.initExplorer=({gps,spots,save,forecast})=>{
    add('b',s.score==null?'—':s.score+'/100',title);
    add('small',s.seconds==null?'Drive unknown · '+s.distance.toFixed(1)+' mi straight line':Math.ceil(s.seconds/60)+' min · '+(s.meters/1609.344).toFixed(1)+' mi',title);
    add('small',[s.water,s.access].filter(Boolean).join(' · '),title);
+   add('small',s.originLabel,title);
    const h=s.best;
    if(h)add('p','Best forecast hour · '+new Date(h.t*1000).toLocaleString([], {weekday:'short',hour:'numeric',timeZoneName:'short'})+' · '+(h.temp??'—')+'°F · '+(h.wind??'—')+' mph wind · '+(h.rain??'—')+'% rain · '+h.coverage+'% of scoring factors by weight');
    add('p','Approximate pin. Check public access, local rules and launch or wading conditions before leaving.');
@@ -150,6 +225,8 @@ window.initExplorer=({gps,spots,save,forecast})=>{
    function link(label,url){const a=add('a',label,actions);a.href=url;a.target='_blank';a.rel='noopener noreferrer';}
    link('Directions','https://www.google.com/maps/dir/?api=1&destination='+point(s));
    if(s.url)link('Site info',s.url);
+   for(const [label,url] of s.nearby)link(label,url);
+   if(s.nearby.length)add('small','Nearby stations may monitor different water.');
    link('Find regulations','https://www.google.com/search?q='+encodeURIComponent(s.name+' '+point(s)+' fishing regulations site:gov'));
    const btn=add('button',s.id?'Saved':'Save spot',actions);btn.disabled=!!s.id;
    btn.onclick=async()=>{
@@ -171,12 +248,12 @@ window.initExplorer=({gps,spots,save,forecast})=>{
   const [local,osm]=await Promise.allSettled([spots(),discover(start,time)]);
   if(rev!==revision)return;
   const saved=(local.value||[]).filter(s=>!s.targetSpecies||s.targetSpecies===target||(s.targetSpecies==='both'&&target!=='saltwater')).map(s=>({...s,water:s.waterbody,access:[s.access,s.launch].filter(Boolean).join(' · ')}));
-  const rows=candidates([...saved,...sites,...(osm.value||[])],start,time,el('water').value,el('access').value);
+  const rows=candidates([...saved,...sites,...(osm.value||[])],start,time,el('water').value,el('access').value,osm.value?.stations);
   state.textContent='Checking routes and hourly forecasts…';
   if(rows.length)await Promise.allSettled([routes(start,rows),weather(rows,target)]);
   if(rev!==revision)return;
   const results=rank(rows,time),unknown=results.filter(s=>s.seconds==null).length;
-  state.textContent=(start.name||point(start).join(', '))+' · '+(results.length-unknown)+' within '+time+' min · '+unknown+' unverified listed last. '+(osm.status==='rejected'?'Community search unavailable. ':'')+(local.status==='rejected'?'Saved spots unavailable. ':'')+'Weather scores for '+target+' use the next 12 hours. Species presence unverified. — means no forecast. Filters exclude missing tags. © OpenStreetMap contributors · OSRM · Open-Meteo';
+  state.textContent=(start.name||point(start).join(', '))+' · '+(results.length-unknown)+' within '+time+' min · '+unknown+' unverified listed last. '+(osm.value?.warning||'')+(osm.status==='rejected'?'Community search unavailable. ':'')+(local.status==='rejected'?'Saved spots unavailable. ':'')+'Weather scores for '+target+' use the next 12 hours. Species presence unverified. — means no forecast. Filters exclude missing tags. © OpenStreetMap contributors · OSRM · Open-Meteo';
   render(results,target);
  };
 };

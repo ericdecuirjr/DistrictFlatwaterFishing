@@ -151,6 +151,12 @@ window.initPlanner=({gps,spots,forecast,get,sites,valid,locate,discover,candidat
    return name+' '+Math.round(group.reduce((n,f)=>n+f.value,0)/group.length)+'/100';
   }).join(' · '));
   add(box,'p',species+' · '+({Trout:'Try a pheasant tail under an indicator.',Smallmouth:'Work a tube along current seams.',Largemouth:'Pitch a soft plastic near cover.',Redfish:'Slow-roll a paddletail along marsh edges.','Speckled trout':'Try a suspending twitchbait near drop-offs.'}[species]||'Try a paddletail near structure.'));
+  add(box,'p',s.originLabel);
+  if(s.nearby.length)add(box,'small','Nearby stations may monitor different water.');
+  for(const [label,url] of [...(s.url?[['Site info',s.url]]:[]),...s.nearby]){
+   const a=add(box,'a',label);
+   a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+  }
   const link=add(box,'a','Navigate');
   link.href='https://www.google.com/maps/dir/?api=1&destination='+s.latitude+','+s.longitude;
   link.target='_blank';link.rel='noopener noreferrer';
@@ -181,8 +187,9 @@ window.initPlanner=({gps,spots,forecast,get,sites,valid,locate,discover,candidat
    const saved=(local.value||[]).filter(s=>!s.targetSpecies||s.targetSpecies===target||s.targetSpecies==='both'&&target!=='saltwater')
     .map(s=>({...s,water:s.waterbody,access:[s.access,s.launch].filter(Boolean).join(' · ')}));
    const pool=[...saved,...(source===1?[]:sites),...(osm.value||[])].filter(s=>s.water!==(target==='saltwater'?'Freshwater':'Saltwater'));
-   const rows=candidates(pool,start,limit,water,access);
+   const rows=candidates(pool,start,limit,water,access,osm.value?.stations);
    const notes=[start.name||value('origin')];
+   if(osm.value?.warning)notes.push(osm.value.warning);
    if(osm.status==='rejected')notes.push('Community search unavailable');
    if(local.status==='rejected')notes.push('Saved spots unavailable');
    if(!rows.length){status.textContent=notes.join(' · ')+'. No matches. Try broader filters.';return;}
