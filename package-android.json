@@ -1,7 +1,7 @@
 {
   "name": "district-flatwater-fishing-android",
   "private": true,
-  "version": "4.8.2",
+  "version": "4.8.3",
   "type": "module",
   "scripts": {
     "build:web": "node build-web.mjs"

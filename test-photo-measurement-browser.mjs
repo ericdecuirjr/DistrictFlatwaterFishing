@@ -42,16 +42,22 @@ try {
  await evaluate("document.querySelector('[data-role=overlay]').scrollIntoView({block:'center'})");await sleep(200);
  for(const [x,y] of [[.1,.2],[.3,.2],[.1,.6],[.9,.6]]){const p=await evaluate(`(()=>{const r=document.querySelector('[data-role=overlay]').getBoundingClientRect();return {x:r.x+r.width*${x},y:r.y+r.height*${y}};})()`);await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});console.log('Endpoint',x,y,p,await evaluate("({rect:(()=>{const r=document.querySelector('[data-role=overlay]').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};})(),circles:[...document.querySelectorAll('[data-role=overlay] circle')].map(c=>[c.getAttribute('cx'),c.getAttribute('cy')]),status:document.querySelector('[data-role=status]').textContent})"));}
  await wait("document.querySelector('[data-role=status]').textContent.includes('16.0 in')");await click('[data-role=points] button:last-child');await wait("document.querySelector('[data-role=loupe-label]').textContent.includes('Fish tail')");const beforeNudge=await evaluate("document.querySelector('[data-role=overlay] circle:last-child').getAttribute('cx')");await click('[data-dx="1"]');if(await evaluate("document.querySelector('[data-role=overlay] circle:last-child').getAttribute('cx')")===beforeNudge)throw Error('Fine endpoint adjustment did not move');await click('[data-dx="-1"]');await click('[data-role=apply]');await wait("document.querySelector('#length').value==='16'");console.log('Photo reference produced 16-inch estimate');
+ await click('#log-favorite');
+ await click('#log-jumps [data-jump=details-section]');
+ await wait("document.querySelector('#details-section').open");
  await fill('#species','Test bass');await fill('#spot-name','North cove');await evaluate("document.querySelector('#favorite-spot').checked=true");await click('#save-btn');await wait("document.querySelector('.catch-card')?.textContent.includes('~16 in')");
  await send('Page.reload');await sleep(200);await wait('window.__DF_CATCH_APP_BOOT?.initialized');await wait("!document.querySelector('#df-launch-splash')");await click('#tab-more');await click('#more-gallery');await wait("!!document.querySelector('.catch-card')");
+ await wait("document.querySelector('.heart')?.getAttribute('aria-pressed')==='true'&&document.querySelector('.gallery-period')&&document.querySelector('#gallery-month').options.length===2");
+ await click('.catch-card .heart');
+ await wait("document.querySelector('.heart')?.getAttribute('aria-pressed')==='false'");
  await click('.catch-card .heart');
  await wait("document.querySelector('.heart')?.getAttribute('aria-pressed')==='true'");
  await click('#gallery-chips [data-filter=favorites]');
  await wait("document.querySelector('.catch-card .best')?.textContent.includes('Personal best')");
  await click('.catch-card .zoom');await wait("document.querySelector('#photo-viewer').open");
  await click('#viewer-close');await wait("!document.querySelector('#photo-viewer').open");
- await click('#gallery-chips [data-filter=trout]');await wait("document.querySelector('#gallery-grid').children.length===0");
- await click('#gallery-chips [data-filter=bass]');await wait("document.querySelector('#gallery-grid').children.length===1");
+ await click('#gallery-chips [data-filter=trout]');await wait("document.querySelectorAll('#gallery-grid .catch-card').length===0");
+ await click('#gallery-chips [data-filter=bass]');await wait("document.querySelectorAll('#gallery-grid .catch-card').length===1");
  await click('.catch-card .tile');await evaluate("[...document.querySelectorAll('.detail-actions button')].find(e=>e.textContent==='Edit catch').click()");await wait("document.querySelector('#length').value==='16'");await click('#measure-photo');await wait("document.querySelector('[data-role=status]')?.textContent.includes('16.0 in')");
  if(await evaluate("document.querySelector('[data-role=dimension]').value")!=='4')throw Error('Reference dimension not restored');
  await evaluate("(()=>{const u=document.querySelector('[data-role=unit]');u.value='cm';u.dispatchEvent(new Event('change'));})()");
@@ -63,6 +69,8 @@ try {
  await fill('#length','17');await click('#save-btn');await wait("document.querySelector('.catch-card')?.textContent.includes('17 in')");if(await evaluate("document.querySelector('.catch-card').textContent.includes('~17')"))throw Error('Manual edit retained estimated label');
  for(const [width,height] of [[500,1600],[1600,500]]){
   await click('#tab-more');await click('#more-gallery');await click('#new-from-gallery');
+  await wait("document.querySelector('#log-favorite').getAttribute('aria-pressed')==='false'");
+  await click('#recent-species button');await wait("document.querySelector('#species').value==='Test bass'");
   await evaluate(`(async()=>{const c=document.createElement('canvas');c.width=${width};c.height=${height};c.getContext('2d').fillRect(0,0,c.width,c.height);const blob=await new Promise(r=>c.toBlob(r,'image/png'));const dt=new DataTransfer();dt.items.add(new File([blob],'fit-test.png',{type:'image/png'}));const e=document.querySelector('#upload-input');e.files=dt.files;e.dispatchEvent(new Event('change',{bubbles:true}));})()`);
   await wait("!document.querySelector('#measure-photo').disabled");await click('#measure-photo');await wait("!!document.querySelector('[data-role=overlay]')");
   await click('[data-role=zoom-in]');await wait("document.querySelector('[data-role=zoom]').value==='125'");
@@ -77,8 +85,11 @@ try {
  await sleep(300);await writeFile('presentation-home-saved-mobile.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
  await click('#tab-more');await click('[data-tab=analytics]');await wait("!document.querySelector('#screen-analytics').hidden");
  if(await evaluate("document.querySelector('#tab-more').getAttribute('aria-current')")!=='page')throw Error('Analytics should keep More active');
- await click('#tab-more');await click('#more-gallery');await click('.filters summary');await fill('#catch-search','not-a-match');await wait("document.querySelector('#gallery-grid').children.length===0");
- await fill('#catch-search','North cove');await wait("document.querySelector('#gallery-grid').children.length===1");
+ await click('#tab-more');await click('#more-gallery');await click('.filters summary');await fill('#catch-search','not-a-match');await wait("document.querySelectorAll('#gallery-grid .catch-card').length===0");
+ await fill('#catch-search','North cove');await wait("document.querySelectorAll('#gallery-grid .catch-card').length===1");
+ await click('#clear-gallery');await click('.filters summary');
+ await wait("document.querySelector('#clear-gallery').hidden&&document.querySelector('.gallery-period')&&document.querySelector('.heart').getAttribute('aria-pressed')==='true'");
+ await evaluate("window.scrollTo(0,0)");
  await sleep(300);await writeFile('presentation-gallery-mobile.png',Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));
  if(errors.length)throw Error(errors.join('; '));console.log('Mobile upload, endpoints, save, reload, restored measurement, zoom, pan, cancel and manual override passed');
 } finally {clearTimeout(timer);ws?.close();chrome?.kill('SIGKILL');server.closeAllConnections();server.close();}
