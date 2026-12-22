@@ -330,7 +330,7 @@ function init(){
      });
    }
  });
- $('tab-gallery')?.addEventListener('click',refresh);
+ $('more-gallery')?.addEventListener('click',refresh);
  document.addEventListener('df-catches-changed',event=>{
    // Receipt is after an IndexedDB commit; update the in-memory pin data NOW.
    // An older pending read cannot roll the markers back after this change.
